@@ -64,9 +64,11 @@ async function requireOwner(
   res: Response,
   next: NextFunction
 ): Promise<void> {
-  const authHeader = req.headers.authorization || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!token) {
+  const authHeader =
+    typeof req.headers.authorization === 'string' ? req.headers.authorization : '';
+  const bearerMatch = authHeader.match(/^Bearer\s+(.+)$/i);
+  const token = bearerMatch ? bearerMatch[1].trim() : '';
+  if (!token || token === 'null' || token === 'undefined') {
     res.status(401).json({ error: 'Authentication required.' });
     return;
   }
@@ -78,26 +80,52 @@ async function requireOwner(
       res.status(503).json({ error: 'Supabase service client unavailable.' });
       return;
     }
-    const { data, error } = await admin.auth.getUser(token);
-    if (error || !data.user) {
+
+    let user: { id: string; email?: string } | null = null;
+    let authErrorMessage: string | null = null;
+    try {
+      const { data, error } = await admin.auth.getUser(token);
+      if (error || !data.user) {
+        authErrorMessage = error?.message || 'Session user not found';
+      } else {
+        user = { id: data.user.id, email: data.user.email };
+      }
+    } catch (err) {
+      console.error('[MyTime Auth] Supabase user verification failed:', {
+        path: req.path,
+        message: err instanceof Error ? err.message : 'Unknown auth check error',
+      });
+      res.status(503).json({ error: 'Authentication verification service unavailable.' });
+      return;
+    }
+
+    if (!user) {
+      console.warn('[MyTime Auth] Rejected Bearer session', {
+        path: req.path,
+        reason: authErrorMessage || 'Invalid or expired token',
+      });
       res.status(401).json({ error: 'Invalid or expired session.' });
       return;
     }
+
     const configuredOwnerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
     if (
       configuredOwnerEmail &&
-      (data.user.email || '').toLowerCase() !== configuredOwnerEmail
+      (user.email || '').toLowerCase() !== configuredOwnerEmail
     ) {
       res.status(403).json({ error: 'Access restricted to designated Owner.' });
       return;
     }
-    req.owner = { id: data.user.id, email: data.user.email || 'owner@mytime' };
+    req.owner = { id: user.id, email: user.email || 'owner@mytime' };
     next();
     return;
   }
 
   const verified = verifySessionToken(token);
   if (!verified) {
+    console.warn('[MyTime Auth] Rejected local session token', {
+      path: req.path,
+    });
     res.status(401).json({ error: 'Invalid or expired session.' });
     return;
   }
@@ -424,11 +452,8 @@ export function createApiRouter(): express.Router {
   router.get('/cron/dispatch', handleCronDispatch);
   router.post('/cron/dispatch', handleCronDispatch);
 
-  // All routes below require authenticated Owner
-  router.use(requireOwner);
-
-  // 6. Dashboard Aggregate
-  router.get('/dashboard', async (req: AuthedRequest, res) => {
+  // 6. Dashboard Aggregate (Protected)
+  router.get('/dashboard', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const caps = getSystemCapabilities();
 
@@ -576,7 +601,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 7. Profile & Settings
-  router.patch('/me', async (req: AuthedRequest, res) => {
+  router.patch('/me', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const schema = z.object({
       full_name: z.string().trim().min(1).max(120).optional(),
@@ -623,7 +648,7 @@ export function createApiRouter(): express.Router {
     res.json(prof);
   });
 
-  router.put('/settings', async (req: AuthedRequest, res) => {
+  router.put('/settings', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const schema = z.object({
       notifications_enabled: z.boolean().optional(),
@@ -684,7 +709,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 8. Reminders CRUD + Complete + Snooze
-  router.post('/reminders', async (req: AuthedRequest, res) => {
+  router.post('/reminders', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const parsed = reminderInputSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -779,7 +804,7 @@ export function createApiRouter(): express.Router {
     res.status(201).json(newReminder);
   });
 
-  router.patch('/reminders/:id', async (req: AuthedRequest, res) => {
+  router.patch('/reminders/:id', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const partialSchema = reminderInputSchema.partial().extend({
@@ -860,7 +885,7 @@ export function createApiRouter(): express.Router {
     res.json(existing);
   });
 
-  router.delete('/reminders/:id', async (req: AuthedRequest, res) => {
+  router.delete('/reminders/:id', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const caps = getSystemCapabilities();
@@ -896,7 +921,7 @@ export function createApiRouter(): express.Router {
     res.json({ deleted: true });
   });
 
-  router.post('/reminders/:id/complete', async (req: AuthedRequest, res) => {
+  router.post('/reminders/:id/complete', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const nowIso = new Date().toISOString();
@@ -949,7 +974,7 @@ export function createApiRouter(): express.Router {
     res.json({ completed: rem, nextOccurrence });
   });
 
-  router.post('/reminders/:id/snooze', async (req: AuthedRequest, res) => {
+  router.post('/reminders/:id/snooze', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const parsed = z
@@ -997,7 +1022,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 9. Prayer Times & Settings
-  router.put('/prayers/settings', async (req: AuthedRequest, res) => {
+  router.put('/prayers/settings', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const timeRegex = /^\d{2}:\d{2}(:\d{2})?$/;
     const schema = z.object({
@@ -1064,7 +1089,7 @@ export function createApiRouter(): express.Router {
     res.json({ prayerSettings: ps, todayLogs: logs });
   });
 
-  router.post('/prayers/toggle', async (req: AuthedRequest, res) => {
+  router.post('/prayers/toggle', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const schema = z.object({
       prayer_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -1144,7 +1169,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 10. Habits & Routine Tracker
-  router.post('/habits', async (req: AuthedRequest, res) => {
+  router.post('/habits', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const schema = z.object({
       title: z.string().trim().min(1).max(200),
@@ -1195,7 +1220,7 @@ export function createApiRouter(): express.Router {
     res.status(201).json(habit);
   });
 
-  router.delete('/habits/:id', async (req: AuthedRequest, res) => {
+  router.delete('/habits/:id', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const caps = getSystemCapabilities();
@@ -1214,7 +1239,7 @@ export function createApiRouter(): express.Router {
     res.json({ deleted: true });
   });
 
-  router.post('/habits/:id/toggle', async (req: AuthedRequest, res) => {
+  router.post('/habits/:id/toggle', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { id } = req.params;
     const parsed = z
@@ -1280,7 +1305,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 11. Web Push Subscriptions & Test Delivery
-  router.post('/push/subscribe', async (req: AuthedRequest, res) => {
+  router.post('/push/subscribe', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const parsed = pushSubscriptionSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -1354,7 +1379,7 @@ export function createApiRouter(): express.Router {
     res.status(201).json(existing);
   });
 
-  router.delete('/push/unsubscribe', async (req: AuthedRequest, res) => {
+  router.delete('/push/unsubscribe', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const endpoint = typeof req.body?.endpoint === 'string' ? req.body.endpoint : '';
     const caps = getSystemCapabilities();
@@ -1379,7 +1404,7 @@ export function createApiRouter(): express.Router {
     res.json({ ok: true });
   });
 
-  router.post('/push/test', async (req: AuthedRequest, res) => {
+  router.post('/push/test', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const caps = getSystemCapabilities();
     const nowIso = new Date().toISOString();
@@ -1532,7 +1557,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 12. Notification Center Operations
-  router.post('/notifications/dispatch-now', async (req: AuthedRequest, res) => {
+  router.post('/notifications/dispatch-now', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     try {
       const summary = await runNotificationDispatcher({
@@ -1546,7 +1571,7 @@ export function createApiRouter(): express.Router {
     }
   });
 
-  router.post('/notifications/retry/:scheduleId', async (req: AuthedRequest, res) => {
+  router.post('/notifications/retry/:scheduleId', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const { scheduleId } = req.params;
     const caps = getSystemCapabilities();
@@ -1581,7 +1606,7 @@ export function createApiRouter(): express.Router {
     res.json(summary);
   });
 
-  router.delete('/notifications/history', async (req: AuthedRequest, res) => {
+  router.delete('/notifications/history', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const caps = getSystemCapabilities();
     if (caps.supabaseConfigured) {
@@ -1600,7 +1625,7 @@ export function createApiRouter(): express.Router {
   });
 
   // 13. Backup Export & Validated Restore
-  router.get('/backup/export', async (req: AuthedRequest, res) => {
+  router.get('/backup/export', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const caps = getSystemCapabilities();
 
@@ -1656,7 +1681,7 @@ export function createApiRouter(): express.Router {
     res.json(payload);
   });
 
-  router.post('/backup/restore', async (req: AuthedRequest, res) => {
+  router.post('/backup/restore', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     const raw =
       typeof req.body?.raw === 'string'
@@ -1766,6 +1791,22 @@ export function createApiRouter(): express.Router {
         habits: backup.habits.length,
       },
     });
+  });
+
+  // Explicit JSON 404 handler for unknown /api/* endpoints
+  router.use((req, res) => {
+    res.status(404).json({
+      error: `API route not found: ${req.method} ${req.originalUrl}`,
+    });
+  });
+
+  // Explicit JSON error handler so unexpected failures never fall back to Express HTML pages
+  router.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const message =
+      err instanceof Error ? err.message : 'Unexpected internal server error.';
+    console.error('[MyTime API] Unhandled route error:', message);
+    if (res.headersSent) return;
+    res.status(500).json({ error: message });
   });
 
   return router;

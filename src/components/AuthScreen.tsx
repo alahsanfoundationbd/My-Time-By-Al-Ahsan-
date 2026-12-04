@@ -15,6 +15,7 @@ interface AuthStatus {
 interface AuthScreenProps {
   authStatus: AuthStatus;
   language: LanguageCode;
+  sessionNotice?: string | null;
   onLanguageChange: (lang: LanguageCode) => void;
   onAuthenticated: (profile?: Profile | null) => Promise<void>;
 }
@@ -22,6 +23,7 @@ interface AuthScreenProps {
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   authStatus,
   language,
+  sessionNotice,
   onLanguageChange,
   onAuthenticated,
 }) => {
@@ -173,12 +175,12 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             {isFirstRunClaim ? t.ownerSetupSubtitle : t.ownerLoginSubtitle}
           </p>
 
-          {error && (
+          {(error || sessionNotice) && (
             <div
               role="alert"
               className="mb-5 p-3 rounded-xl border-2 border-[#4A90E2] bg-[#FFFFFF] text-sm font-medium text-[#000000]"
             >
-              {error}
+              {error || sessionNotice}
             </div>
           )}
 

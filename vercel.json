@@ -27,6 +27,14 @@
   ],
   "rewrites": [
     {
+      "source": "/api/cron/dispatch",
+      "destination": "/api/cron/dispatch"
+    },
+    {
+      "source": "/api/:__path*",
+      "destination": "/api/index"
+    },
+    {
       "source": "/((?!api/|sw\\.js|manifest\\.webmanifest|icon\\.svg|pwa-.*\\.png|apple-touch-icon\\.png|assets/|src/).*)",
       "destination": "/index.html"
     }

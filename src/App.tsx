@@ -17,10 +17,15 @@ import type {
   SystemCapabilities,
 } from './types/mytime';
 import {
+  ApiError,
   apiRequest,
   getBrowserSupabaseClient,
   getMemoryAuthToken,
+  markAuthReady,
+  resetAuthReady,
   setMemoryAuthToken,
+  setUnauthorizedHandler,
+  type ApiRequestOptions,
 } from './utils/api';
 import { AuthScreen } from './components/AuthScreen';
 import { Layout, type ActiveTab } from './components/Layout';
@@ -65,6 +70,7 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [language, setLanguage] = useState<LanguageCode>('bn');
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
@@ -73,8 +79,8 @@ export default function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
 
-  const refreshDashboard = useCallback(async () => {
-    const res = await apiRequest<DashboardResponse>('/api/dashboard');
+  const refreshDashboard = useCallback(async (options?: ApiRequestOptions) => {
+    const res = await apiRequest<DashboardResponse>('/api/dashboard', options);
     setData(res);
     if (res.appSettings?.language) {
       setLanguage(res.appSettings.language);
@@ -90,12 +96,15 @@ export default function App() {
     }
   );
 
-  // Initial auth bootstrap
+  // Initial auth bootstrap: block all background protected API calls until complete
   useEffect(() => {
     let active = true;
+    resetAuthReady();
     (async () => {
       try {
-        const status = await apiRequest<AuthStatusResponse>('/api/auth/status');
+        const status = await apiRequest<AuthStatusResponse>('/api/auth/status', {
+          skipAuthWait: true,
+        });
         if (!active) return;
         setAuthStatus(status);
 
@@ -105,41 +114,129 @@ export default function App() {
             status.supabaseAnonKey
           );
           if (sb) {
-            const { data: sessionData } = await sb.auth.getSession();
+            const { data: sessionData, error: sessionErr } =
+              await sb.auth.getSession();
+            if (sessionErr) {
+              console.warn(
+                '[MyTime Auth] Session check returned error:',
+                sessionErr.message
+              );
+            }
             if (sessionData.session?.access_token) {
               setMemoryAuthToken(sessionData.session.access_token);
               try {
-                await refreshDashboard();
-                if (active) setAuthenticated(true);
-              } catch {
-                // Stale/expired Supabase session: clear and prompt fresh Owner login
-                setMemoryAuthToken(null);
-                await sb.auth.signOut().catch(() => {});
+                await refreshDashboard({
+                  skipAuthWait: true,
+                  suppressUnauthorizedCallback: true,
+                });
+                if (active) {
+                  setAuthenticated(true);
+                  setAuthNotice(null);
+                }
+              } catch (err) {
+                if (
+                  err instanceof ApiError &&
+                  (err.status === 401 || err.status === 403)
+                ) {
+                  console.warn(
+                    '[MyTime Auth] Stored session rejected by server, clearing session:',
+                    err.message
+                  );
+                  setMemoryAuthToken(null);
+                  await sb.auth.signOut().catch(() => {});
+                  if (active) {
+                    setAuthNotice(err.message);
+                  }
+                } else {
+                  throw err;
+                }
               }
             }
           }
         } else if (getMemoryAuthToken()) {
           try {
-            await refreshDashboard();
-            if (active) setAuthenticated(true);
-          } catch {
-            setMemoryAuthToken(null);
+            await refreshDashboard({
+              skipAuthWait: true,
+              suppressUnauthorizedCallback: true,
+            });
+            if (active) {
+              setAuthenticated(true);
+              setAuthNotice(null);
+            }
+          } catch (err) {
+            if (
+              err instanceof ApiError &&
+              (err.status === 401 || err.status === 403)
+            ) {
+              setMemoryAuthToken(null);
+              if (active) setAuthNotice(err.message);
+            } else {
+              throw err;
+            }
           }
         }
       } catch (err) {
+        console.error(
+          '[MyTime Init] Startup connection failed:',
+          err instanceof Error ? err.message : 'Unknown error'
+        );
         if (active) {
           setLoadError(
             err instanceof Error ? err.message : 'Unable to reach MyTime server.'
           );
         }
       } finally {
+        markAuthReady();
         if (active) setLoading(false);
       }
     })();
     return () => {
       active = false;
+      markAuthReady();
     };
   }, [refreshDashboard]);
+
+  // Global handler for expired/rejected sessions on subsequent protected API calls
+  useEffect(() => {
+    setUnauthorizedHandler((message) => {
+      setMemoryAuthToken(null);
+      setAuthenticated(false);
+      setData(null);
+      setAuthNotice(message || 'Your session expired. Please sign in again.');
+      const sb = getBrowserSupabaseClient(
+        authStatus?.supabaseUrl,
+        authStatus?.supabaseAnonKey
+      );
+      if (sb) {
+        void sb.auth.signOut().catch(() => {});
+      }
+    });
+    return () => {
+      setUnauthorizedHandler(null);
+    };
+  }, [authStatus]);
+
+  // Keep in-memory access token synchronized when Supabase refreshes or signs out session
+  useEffect(() => {
+    if (!authStatus?.supabaseConfigured) return;
+    const sb = getBrowserSupabaseClient(
+      authStatus.supabaseUrl,
+      authStatus.supabaseAnonKey
+    );
+    if (!sb) return;
+    const {
+      data: { subscription },
+    } = sb.auth.onAuthStateChange((event, session) => {
+      setMemoryAuthToken(session?.access_token ?? null);
+      if (event === 'SIGNED_OUT') {
+        setAuthenticated(false);
+        setData(null);
+      }
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [authStatus]);
 
   // Listen for Service Worker notification click messages
   useEffect(() => {
@@ -151,12 +248,24 @@ export default function App() {
         reminderId?: string | null;
       };
       if (msg?.type === 'MYTIME_NOTIFICATION_CLICK') {
-        if (msg.action === 'snooze' && msg.reminderId && authenticated) {
-          await apiRequest(`/api/reminders/${msg.reminderId}/snooze`, {
-            method: 'POST',
-            body: JSON.stringify({ minutes: 10 }),
-          });
-          await refreshDashboard();
+        if (
+          msg.action === 'snooze' &&
+          msg.reminderId &&
+          authenticated &&
+          getMemoryAuthToken()
+        ) {
+          try {
+            await apiRequest(`/api/reminders/${msg.reminderId}/snooze`, {
+              method: 'POST',
+              body: JSON.stringify({ minutes: 10 }),
+            });
+            await refreshDashboard();
+          } catch (err) {
+            console.warn(
+              '[MyTime SW] Notification snooze action failed:',
+              err instanceof Error ? err.message : 'Unknown error'
+            );
+          }
         } else {
           setActiveTab('reminders');
         }
@@ -168,7 +277,12 @@ export default function App() {
 
   const handleAuthenticated = async () => {
     try {
-      await refreshDashboard();
+      setAuthNotice(null);
+      await refreshDashboard({
+        skipAuthWait: true,
+        suppressUnauthorizedCallback: true,
+      });
+      markAuthReady();
       setAuthenticated(true);
     } catch (err) {
       setMemoryAuthToken(null);
@@ -182,12 +296,18 @@ export default function App() {
       authStatus?.supabaseUrl,
       authStatus?.supabaseAnonKey
     );
-    if (sb) await sb.auth.signOut();
-    await apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    if (sb) await sb.auth.signOut().catch(() => {});
+    await apiRequest('/api/auth/logout', {
+      method: 'POST',
+      skipAuthWait: true,
+    }).catch(() => {});
     setMemoryAuthToken(null);
     setAuthenticated(false);
     setData(null);
-    const status = await apiRequest<AuthStatusResponse>('/api/auth/status');
+    setAuthNotice(null);
+    const status = await apiRequest<AuthStatusResponse>('/api/auth/status', {
+      skipAuthWait: true,
+    });
     setAuthStatus(status);
   };
 
@@ -230,6 +350,7 @@ export default function App() {
           }
         }
         language={language}
+        sessionNotice={authNotice}
         onLanguageChange={setLanguage}
         onAuthenticated={handleAuthenticated}
       />
