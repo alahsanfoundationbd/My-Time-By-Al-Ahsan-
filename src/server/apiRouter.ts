@@ -29,8 +29,10 @@ import {
   ensureSupabaseOwnerProfile,
   getSupabaseAdmin,
   getSupabasePublicClient,
+  getSupabaseScopedClient,
   getSystemCapabilities,
   hashPassword,
+  isSchemaOrPermissionError,
   readLocalStore,
   regenerateSchedulesForReminder,
   seedOwnerDefaultsInStore,
@@ -44,6 +46,7 @@ import {
 
 interface AuthedRequest extends Request {
   owner?: { id: string; email: string };
+  userToken?: string;
 }
 
 // In-memory rate limiter for auth endpoints
@@ -114,8 +117,7 @@ async function requireOwner(
     }
 
     req.owner = { id: user.id, email: user.email || 'user@mytime' };
-    next();
-    return;
+    req.userToken = token;
     next();
     return;
   }
@@ -511,10 +513,10 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
+      const client = getSupabaseScopedClient(req.userToken) || getSupabaseAdmin()!;
       try {
         const profile = await ensureSupabaseOwnerProfile(
-          admin,
+          client,
           owner.id,
           owner.email
         );
@@ -522,61 +524,71 @@ export function createApiRouter(): express.Router {
         const today = getTodayDateInTimezone(tz);
 
         const [
-          { data: reminders },
-          { data: schedules },
-          { data: categories },
-          { data: prayerSettings },
-          { data: prayerTimes },
-          { data: habits },
-          { data: habitLogs },
-          { data: subscriptions },
-          { data: logs },
-          { data: appSettings },
+          { data: reminders, error: remErr },
+          { data: schedules, error: schedErr },
+          { data: categories, error: catErr },
+          { data: prayerSettings, error: psErr },
+          { data: prayerTimes, error: ptErr },
+          { data: habits, error: habErr },
+          { data: habitLogs, error: hlErr },
+          { data: subscriptions, error: subErr },
+          { data: logs, error: logErr },
+          { data: appSettings, error: asErr },
         ] = await Promise.all([
-          admin
+          client
             .from('reminders')
             .select('*')
             .eq('owner_id', owner.id)
             .order('due_at_utc', { ascending: true }),
-          admin
+          client
             .from('reminder_schedules')
             .select('*')
             .eq('owner_id', owner.id)
             .order('scheduled_at_utc', { ascending: true }),
-          admin.from('categories').select('*').eq('owner_id', owner.id),
-          admin
+          client.from('categories').select('*').eq('owner_id', owner.id),
+          client
             .from('prayer_settings')
             .select('*')
             .eq('owner_id', owner.id)
             .maybeSingle(),
-          admin
+          client
             .from('prayer_times')
             .select('*')
             .eq('owner_id', owner.id)
             .order('prayer_date', { ascending: false })
             .limit(35),
-          admin.from('habits').select('*').eq('owner_id', owner.id),
-          admin
+          client.from('habits').select('*').eq('owner_id', owner.id),
+          client
             .from('habit_logs')
             .select('*')
             .eq('owner_id', owner.id)
             .gte('log_date', today),
-          admin
+          client
             .from('notification_subscriptions')
             .select('*')
             .eq('owner_id', owner.id),
-          admin
+          client
             .from('notification_logs')
             .select('*')
             .eq('owner_id', owner.id)
             .order('created_at', { ascending: false })
             .limit(100),
-          admin
+          client
             .from('app_settings')
             .select('*')
             .eq('owner_id', owner.id)
             .maybeSingle(),
         ]);
+
+        const firstErr = remErr || schedErr || catErr || psErr || ptErr || habErr || hlErr || subErr || logErr || asErr;
+        if (firstErr) {
+          if (isSchemaOrPermissionError(firstErr)) {
+            throw new SupabaseSchemaMissingError(
+              `Database query error: "${firstErr.message}". Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor.`
+            );
+          }
+          console.warn('[MyTime Dashboard] Subquery error:', firstErr.message);
+        }
 
         const resolvedAppSettings = appSettings || {
           id: owner.id,

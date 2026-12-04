@@ -94,6 +94,19 @@ export function getSystemCapabilities(): SystemCapabilities {
   };
 }
 
+export function inspectJwtRole(token: string): string | null {
+  try {
+    const parts = token.split('.');
+    if (parts.length >= 2) {
+      const payload = JSON.parse(Buffer.from(parts[1], 'base64').toString('utf8'));
+      return typeof payload.role === 'string' ? payload.role : null;
+    }
+  } catch {
+    // ignore malformed tokens
+  }
+  return null;
+}
+
 let cachedSupabaseAdmin: SupabaseClient | null = null;
 export function getSupabaseAdmin(): SupabaseClient | null {
   const caps = getSystemCapabilities();
@@ -102,10 +115,49 @@ export function getSupabaseAdmin(): SupabaseClient | null {
   const url =
     process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL || '';
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const role = inspectJwtRole(serviceKey);
+  if (role === 'anon') {
+    console.warn(
+      '[MyTime Supabase Admin] WARNING: SUPABASE_SERVICE_ROLE_KEY is configured with role "anon"! ' +
+        'Please replace it with the secret "service_role" key in Vercel Project Settings.'
+    );
+  }
   cachedSupabaseAdmin = createClient(url, serviceKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   return cachedSupabaseAdmin;
+}
+
+export function getSupabaseScopedClient(userToken?: string | null): SupabaseClient | null {
+  const caps = getSystemCapabilities();
+  const url =
+    caps.supabaseUrl ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    '';
+  const anonKey =
+    caps.supabaseAnonKey ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    '';
+
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  const serviceRole = inspectJwtRole(serviceKey);
+
+  // If user token is available and serviceKey is missing or wrongly configured as anon key,
+  // scope the Supabase client directly to the authenticated user's JWT.
+  if (userToken && url && anonKey && (serviceRole !== 'service_role' || !caps.supabaseConfigured)) {
+    return createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+      global: {
+        headers: {
+          Authorization: `Bearer ${userToken}`,
+        },
+      },
+    });
+  }
+
+  return getSupabaseAdmin();
 }
 
 export function getSupabasePublicClient(): SupabaseClient | null {
@@ -483,25 +535,32 @@ export function createNextRecurringReminderLocal(
 
 export class SupabaseSchemaMissingError extends Error {
   readonly code = 'SUPABASE_SCHEMA_MISSING';
-  constructor() {
-    super(
-      'Supabase tables are not initialized yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.'
-    );
+  constructor(
+    message = 'Supabase database tables or permissions are not initialized. Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor.'
+  ) {
+    super(message);
     this.name = 'SupabaseSchemaMissingError';
   }
 }
 
-function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+export function isSchemaOrPermissionError(
+  error: { code?: string; message?: string } | null
+): boolean {
   if (!error) return false;
   const msg = (error.message || '').toLowerCase();
   return (
     msg.includes('does not exist') ||
     msg.includes('schema cache') ||
     msg.includes('could not find the table') ||
+    msg.includes('permission denied') ||
+    msg.includes('insufficient_privilege') ||
     error.code === '42P01' ||
-    error.code === 'PGRST205'
+    error.code === '42501' ||
+    error.code === 'PGRST205' ||
+    error.code === 'PGRST301'
   );
 }
+export const isMissingTableError = isSchemaOrPermissionError;
 
 export async function ensureSupabaseUserProfile(
   admin: SupabaseClient,
@@ -516,8 +575,15 @@ export async function ensureSupabaseUserProfile(
     .maybeSingle();
 
   if (selectError) {
-    if (isMissingTableError(selectError)) {
-      throw new SupabaseSchemaMissingError();
+    if (isSchemaOrPermissionError(selectError)) {
+      const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+      const isAnon = inspectJwtRole(serviceKey) === 'anon';
+      const hint = isAnon
+        ? 'SUPABASE_SERVICE_ROLE_KEY is configured with the public "anon" key. Replace it with the secret "service_role" key in Vercel Project Settings.'
+        : 'Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor to grant table permissions.';
+      throw new SupabaseSchemaMissingError(
+        `Database setup or permission error: ${selectError.message}. ${hint}`
+      );
     }
     throw new Error(`Failed to query user profile: ${selectError.message}`);
   }
@@ -568,8 +634,10 @@ export async function ensureSupabaseUserProfile(
       .single();
 
     if (error) {
-      if (isMissingTableError(error)) {
-        throw new SupabaseSchemaMissingError();
+      if (isSchemaOrPermissionError(error)) {
+        throw new SupabaseSchemaMissingError(
+          `Database setup or permission error: ${error.message}. Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor.`
+        );
       }
       throw new Error(`Failed to initialize user profile: ${error.message}`);
     }
@@ -604,11 +672,13 @@ export async function ensureSupabaseUserProfile(
   ]);
 
   if (
-    isMissingTableError(appSetRes.error) ||
-    isMissingTableError(prayerSetRes.error) ||
-    isMissingTableError(catRes.error)
+    isSchemaOrPermissionError(appSetRes.error) ||
+    isSchemaOrPermissionError(prayerSetRes.error) ||
+    isSchemaOrPermissionError(catRes.error)
   ) {
-    throw new SupabaseSchemaMissingError();
+    throw new SupabaseSchemaMissingError(
+      'Database tables or permissions missing for settings/categories. Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor.'
+    );
   }
 
   return profile;

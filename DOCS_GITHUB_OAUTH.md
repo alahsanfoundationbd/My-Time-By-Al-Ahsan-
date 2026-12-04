@@ -58,15 +58,20 @@ This guide walks you through setting up GitHub OAuth login, Supabase multi-user 
 
 ---
 
-## 4. Execute Multi-User SQL Migration
+## 4. Execute Multi-User SQL Migration & Fix Table Permissions
 
-Open **Supabase Dashboard** → **SQL Editor** → **New Query**, paste the contents of `supabase/migrations/003_multi_user_support.sql`, and click **Run**.
+If you encounter `permission denied for table profiles`:
+1. Open **Supabase Dashboard** → **SQL Editor** → **New Query**.
+2. Run `supabase/migrations/004_fix_permissions.sql` (or `supabase/migrations/003_multi_user_support.sql`).
+3. Click **Run**.
 
 This migration performs:
-1. **Schema Update**: Adds `role: 'owner' | 'user'` support and `avatar_url` to `public.profiles`.
-2. **Automated Onboarding Trigger**: Attaches `public.handle_new_user()` to `auth.users` so every new registration via GitHub OAuth or email automatically receives default categories, app settings, and prayer routines.
-3. **Data Isolation (RLS)**: Enforces `auth.uid() = owner_id` on all tables, ensuring User A cannot read or modify User B's reminders, habits, or logs.
-4. **Existing Data Preservation**: Retains the existing Owner account with `role: 'owner'`.
+1. **Schema & Table Grants**: Grants `USAGE` on schema public and `ALL` on tables, sequences, and routines to PostgREST roles (`anon`, `authenticated`, `service_role`).
+2. **Schema Update**: Adds `role: 'owner' | 'user'` support and `avatar_url` to `public.profiles`.
+3. **Automated Onboarding Trigger**: Attaches `public.handle_new_user()` to `auth.users` so every new registration via GitHub OAuth or email automatically receives default categories, app settings, and prayer routines.
+4. **Data Isolation (RLS)**: Enforces `auth.uid() = owner_id` on all tables, ensuring User A cannot read or modify User B's reminders, habits, or logs.
+5. **Existing Data Preservation**: Retains the existing Owner account with `role: 'owner'`.
+6. **Service Role Policy**: Adds explicit `service_role` full access policies so background cron and triggers are never blocked.
 
 ---
 

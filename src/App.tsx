@@ -340,27 +340,35 @@ export default function App() {
   }
 
   if (loadError) {
-    const isSchemaMissing =
+    const isSchemaOrPermission =
       loadErrorCode === 'SUPABASE_SCHEMA_MISSING' ||
-      loadError.includes('001_initial_schema.sql');
+      loadError.includes('001_initial_schema.sql') ||
+      loadError.includes('004_fix_permissions.sql') ||
+      loadError.includes('permission denied') ||
+      loadError.includes('profiles');
     return (
       <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
         <div className="max-w-lg w-full border-2 border-[#4A90E2] rounded-2xl p-6 space-y-4 bg-[#FFFFFF]">
           <h1 className="text-lg font-bold text-[#000000]">
-            {isSchemaMissing ? 'Database Setup Required' : 'Connection Error'}
+            {isSchemaOrPermission ? 'Database Setup & Permissions Required' : 'Connection Error'}
           </h1>
           <p className="text-sm text-[#000000] leading-relaxed">{loadError}</p>
-          {isSchemaMissing && (
-            <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[#000000]">
-              <li>Open your Supabase Dashboard and go to SQL Editor.</li>
-              <li>
-                Copy and run <code>supabase/migrations/001_initial_schema.sql</code>.
-              </li>
-              <li>
-                Optionally run <code>supabase/migrations/002_supabase_cron_vault.sql</code>{' '}
-                for automated minute-level reminders, then click Retry below.
-              </li>
-            </ol>
+          {isSchemaOrPermission && (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-[#000000]">
+                To resolve table permissions and multi-user schema in Supabase:
+              </p>
+              <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#000000]">
+                <li>Open your Supabase Dashboard and go to <strong>SQL Editor</strong>.</li>
+                <li>
+                  Run <code>supabase/migrations/004_fix_permissions.sql</code> (or <code>003_multi_user_support.sql</code>).
+                </li>
+                <li>
+                  Verify that <code>SUPABASE_SERVICE_ROLE_KEY</code> in Vercel is the secret service_role key (not the public anon key).
+                </li>
+                <li>Click <strong>Retry</strong> below.</li>
+              </ol>
+            </div>
           )}
           <div className="flex flex-wrap gap-3 pt-1">
             <button
@@ -368,7 +376,7 @@ export default function App() {
               onClick={() => window.location.reload()}
               className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
             >
-              {isSchemaMissing ? 'Retry' : 'Reload'}
+              {isSchemaOrPermission ? 'Retry' : 'Reload'}
             </button>
             {(authStatus?.supabaseConfigured || getMemoryAuthToken()) && (
               <button

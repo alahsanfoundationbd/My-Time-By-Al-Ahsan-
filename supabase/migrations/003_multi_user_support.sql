@@ -1,6 +1,16 @@
 -- MyTime – Smart Reminder & Life Planner
 -- Migration 003: Multi-User Architecture & GitHub OAuth Support
 
+-- 0. Grant schema usage and table privileges to all PostgREST roles
+GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO postgres, anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO postgres, anon, authenticated, service_role;
+
 -- 1. Update profiles table to support 'user' and 'owner' roles + avatar_url
 ALTER TABLE public.profiles DROP CONSTRAINT IF EXISTS profiles_role_check;
 ALTER TABLE public.profiles ADD CONSTRAINT profiles_role_check CHECK (role IN ('owner', 'user'));
@@ -185,10 +195,53 @@ DROP POLICY IF EXISTS "User full access habit_logs" ON public.habit_logs;
 CREATE POLICY "User full access habit_logs" ON public.habit_logs
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
-DROP POLICY IF EXISTS "Owner full access app_settings" ON public.app_settings;
-DROP POLICY IF EXISTS "User full access app_settings" ON public.app_settings;
 CREATE POLICY "User full access app_settings" ON public.app_settings
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
+
+-- Explicit service_role policies across all tables
+DROP POLICY IF EXISTS "Service role full access profiles" ON public.profiles;
+CREATE POLICY "Service role full access profiles" ON public.profiles
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access categories" ON public.categories;
+CREATE POLICY "Service role full access categories" ON public.categories
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access reminders" ON public.reminders;
+CREATE POLICY "Service role full access reminders" ON public.reminders
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access reminder_schedules" ON public.reminder_schedules;
+CREATE POLICY "Service role full access reminder_schedules" ON public.reminder_schedules
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access notification_subscriptions" ON public.notification_subscriptions;
+CREATE POLICY "Service role full access notification_subscriptions" ON public.notification_subscriptions
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access notification_logs" ON public.notification_logs;
+CREATE POLICY "Service role full access notification_logs" ON public.notification_logs
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access prayer_settings" ON public.prayer_settings;
+CREATE POLICY "Service role full access prayer_settings" ON public.prayer_settings
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access prayer_times" ON public.prayer_times;
+CREATE POLICY "Service role full access prayer_times" ON public.prayer_times
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access habits" ON public.habits;
+CREATE POLICY "Service role full access habits" ON public.habits
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access habit_logs" ON public.habit_logs;
+CREATE POLICY "Service role full access habit_logs" ON public.habit_logs
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Service role full access app_settings" ON public.app_settings;
+CREATE POLICY "Service role full access app_settings" ON public.app_settings
+  FOR ALL TO service_role USING (true) WITH CHECK (true);
 
 -- 4. Multi-Tenant Notification Claiming Function
 CREATE OR REPLACE FUNCTION public.claim_due_notifications(p_now TIMESTAMPTZ, p_limit INTEGER DEFAULT 50)
