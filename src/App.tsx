@@ -231,9 +231,20 @@ export default function App() {
     if (!sb) return;
     const {
       data: { subscription },
-    } = sb.auth.onAuthStateChange((event, session) => {
+    } = sb.auth.onAuthStateChange(async (event, session) => {
       setMemoryAuthToken(session?.access_token ?? null);
-      if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_IN' && session?.access_token && !authenticated) {
+        try {
+          await refreshDashboard({
+            skipAuthWait: true,
+            suppressUnauthorizedCallback: true,
+          });
+          setAuthenticated(true);
+          setAuthNotice(null);
+        } catch (err) {
+          console.warn('[MyTime Auth] onAuthStateChange auto-login failed:', err);
+        }
+      } else if (event === 'SIGNED_OUT') {
         setAuthenticated(false);
         setData(null);
       }
@@ -241,7 +252,7 @@ export default function App() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [authStatus]);
+  }, [authStatus, authenticated, refreshDashboard]);
 
   // Listen for Service Worker notification click messages
   useEffect(() => {
@@ -440,6 +451,8 @@ export default function App() {
       onLogout={handleLogout}
       language={language}
       ownerName={data.profile.full_name}
+      userEmail={data.profile.email}
+      userAvatar={data.profile.avatar_url}
     >
       {activeTab === 'dashboard' && (
         <DashboardView

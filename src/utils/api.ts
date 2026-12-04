@@ -57,6 +57,7 @@ function isPublicAuthPath(path: string): boolean {
     path.startsWith('/api/health') ||
     path.startsWith('/api/auth/status') ||
     path.startsWith('/api/auth/login') ||
+    path.startsWith('/api/auth/register') ||
     path.startsWith('/api/auth/claim') ||
     path.startsWith('/api/auth/logout')
   );
@@ -106,11 +107,45 @@ export function getBrowserSupabaseClient(
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: false,
+        detectSessionInUrl: true,
       },
     });
   }
   return supabaseClient;
+}
+
+export async function signInWithGitHub(
+  customRedirectUrl?: string
+): Promise<{ error?: string }> {
+  if (!supabaseClient) {
+    return { error: 'Supabase client is not configured.' };
+  }
+  const redirect =
+    customRedirectUrl ||
+    (typeof window !== 'undefined' ? `${window.location.origin}` : undefined);
+  const { error } = await supabaseClient.auth.signInWithOAuth({
+    provider: 'github',
+    options: {
+      redirectTo: redirect,
+    },
+  });
+  if (error) {
+    return { error: error.message };
+  }
+  return {};
+}
+
+export async function sendPasswordResetEmail(
+  email: string
+): Promise<{ ok: boolean; message: string }> {
+  if (supabaseClient) {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: typeof window !== 'undefined' ? `${window.location.origin}` : undefined,
+    });
+    if (error) throw new Error(error.message);
+    return { ok: true, message: 'Password reset link sent to your email.' };
+  }
+  return { ok: true, message: 'Password reset link simulated in local mode.' };
 }
 
 export function setMemoryAuthToken(token: string | null): void {

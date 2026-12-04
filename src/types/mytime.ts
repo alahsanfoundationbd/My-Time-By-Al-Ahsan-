@@ -13,7 +13,8 @@ export interface Profile {
   id: string;
   email: string;
   full_name: string;
-  role: 'owner';
+  role: 'owner' | 'user';
+  avatar_url?: string | null;
   timezone: string;
   language: LanguageCode;
   created_at: string;

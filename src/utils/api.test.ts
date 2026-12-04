@@ -128,3 +128,32 @@ test('apiRequest preserves serverCode for SUPABASE_SCHEMA_MISSING (503)', async 
     globalThis.fetch = originalFetch;
   }
 });
+
+test('apiRequest allows /api/auth/register immediately without authorization barrier', async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedPath = '';
+  globalThis.fetch = (async (input: RequestInfo | URL) => {
+    requestedPath = String(input);
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  }) as typeof fetch;
+
+  try {
+    resetAuthReady();
+    const res = await apiRequest<{ ok: boolean }>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: 'test@example.com',
+        password: 'password123',
+        full_name: 'Test',
+      }),
+    });
+    assert.equal(res.ok, true);
+    assert.equal(requestedPath, '/api/auth/register');
+  } finally {
+    markAuthReady();
+    globalThis.fetch = originalFetch;
+  }
+});

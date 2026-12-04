@@ -32,6 +32,8 @@ interface LayoutProps {
   onLogout: () => void;
   language: LanguageCode;
   ownerName: string;
+  userEmail?: string;
+  userAvatar?: string | null;
   children: React.ReactNode;
 }
 
@@ -42,6 +44,8 @@ export const Layout: React.FC<LayoutProps> = ({
   onLogout,
   language,
   ownerName,
+  userEmail,
+  userAvatar,
   children,
 }) => {
   const t = TRANSLATIONS[language];
@@ -106,11 +110,34 @@ export const Layout: React.FC<LayoutProps> = ({
         </div>
 
         <div className="pt-4 border-t border-[#4A90E2] space-y-3">
-          <div className="text-xs text-[#000000] truncate">{ownerName}</div>
+          <div className="flex items-center gap-2.5">
+            {userAvatar ? (
+              <img
+                src={userAvatar}
+                alt={ownerName}
+                referrerPolicy="no-referrer"
+                className="w-8 h-8 rounded-full border border-[#4A90E2] object-cover shrink-0"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-full bg-[#4A90E2] text-[#FFFFFF] flex items-center justify-center text-xs font-bold shrink-0">
+                {(ownerName || 'U').charAt(0).toUpperCase()}
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <div className="text-xs font-semibold text-[#000000] truncate">
+                {ownerName}
+              </div>
+              {userEmail && (
+                <div className="text-[11px] text-[#000000]/70 truncate">
+                  {userEmail}
+                </div>
+              )}
+            </div>
+          </div>
           <button
             type="button"
             onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-medium cursor-pointer"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-medium cursor-pointer hover:bg-[#F8FAFC]"
           >
             <LogOut className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
             <span>{t.logout}</span>

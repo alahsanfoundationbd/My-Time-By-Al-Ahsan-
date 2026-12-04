@@ -82,14 +82,18 @@ async function requireOwner(
       return;
     }
 
-    let user: { id: string; email?: string } | null = null;
+    let user: { id: string; email?: string; user_metadata?: Record<string, unknown> } | null = null;
     let authErrorMessage: string | null = null;
     try {
       const { data, error } = await admin.auth.getUser(token);
       if (error || !data.user) {
         authErrorMessage = error?.message || 'Session user not found';
       } else {
-        user = { id: data.user.id, email: data.user.email };
+        user = {
+          id: data.user.id,
+          email: data.user.email,
+          user_metadata: data.user.user_metadata,
+        };
       }
     } catch (err) {
       console.error('[MyTime Auth] Supabase user verification failed:', {
@@ -109,15 +113,9 @@ async function requireOwner(
       return;
     }
 
-    const configuredOwnerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
-    if (
-      configuredOwnerEmail &&
-      (user.email || '').toLowerCase() !== configuredOwnerEmail
-    ) {
-      res.status(403).json({ error: 'Access restricted to designated Owner.' });
-      return;
-    }
-    req.owner = { id: user.id, email: user.email || 'owner@mytime' };
+    req.owner = { id: user.id, email: user.email || 'user@mytime' };
+    next();
+    return;
     next();
     return;
   }
@@ -201,7 +199,7 @@ export function createApiRouter(): express.Router {
     });
   });
 
-  // 2. Auth Status & Owner Setup Check
+  // 2. Auth Status & Multi-User Capabilities Check
   router.get('/auth/status', (_req, res) => {
     const caps = getSystemCapabilities();
     const store = readLocalStore();
@@ -210,7 +208,9 @@ export function createApiRouter(): express.Router {
     );
     res.json({
       ...caps,
-      ownerClaimed: Boolean(store.ownerAuth),
+      multiUser: true,
+      githubOAuthSupported: Boolean(caps.supabaseConfigured),
+      ownerClaimed: Boolean(store.ownerAuth || (store.users && store.users.length > 0)),
       envOwnerConfigured,
     });
   });
@@ -277,7 +277,98 @@ export function createApiRouter(): express.Router {
     res.status(201).json({ token, profile });
   });
 
-  // 4. Owner Login (Supabase Auth or Local / Preview mode)
+  // 3. User Registration (Email/Password)
+  router.post('/auth/register', async (req, res) => {
+    const ip = req.ip || 'unknown';
+    if (!checkAuthRateLimit(ip)) {
+      res.status(429).json({ error: 'Too many registration attempts. Please wait 15 minutes.' });
+      return;
+    }
+
+    const schema = z.object({
+      email: z.string().trim().email(),
+      password: z.string().min(8).max(128),
+      full_name: z.string().trim().min(1).max(120),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: 'Provide a valid email, full name, and password (min 8 characters).',
+      });
+      return;
+    }
+
+    const { email, password, full_name } = parsed.data;
+    const cleanEmail = email.toLowerCase();
+    const caps = getSystemCapabilities();
+
+    if (caps.supabaseConfigured) {
+      const pubClient = getSupabasePublicClient();
+      if (!pubClient) {
+        res.status(503).json({ error: 'Supabase client unavailable.' });
+        return;
+      }
+
+      const { data, error } = await pubClient.auth.signUp({
+        email: cleanEmail,
+        password,
+        options: {
+          data: { full_name },
+        },
+      });
+
+      if (error) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
+
+      if (data.session?.access_token) {
+        res.status(201).json({
+          token: data.session.access_token,
+          refreshToken: data.session.refresh_token,
+          profile: null,
+          user: data.user,
+        });
+        return;
+      }
+
+      res.status(200).json({
+        requiresConfirmation: true,
+        message: 'Account created! Please check your email for the verification link.',
+        user: data.user,
+      });
+      return;
+    }
+
+    // Local / Preview storage mode registration
+    const store = readLocalStore();
+    if (!store.users) store.users = [];
+    if (store.users.some((u) => u.email === cleanEmail) || store.ownerAuth?.email === cleanEmail) {
+      res.status(409).json({ error: 'An account with this email already exists.' });
+      return;
+    }
+
+    const userId = crypto.randomUUID();
+    store.users.push({
+      id: userId,
+      email: cleanEmail,
+      fullName: full_name,
+      passwordHash: hashPassword(password),
+      role: 'user',
+    });
+    seedOwnerDefaultsInStore(store, userId, cleanEmail, full_name);
+    writeLocalStore(store);
+
+    const token = signSessionToken({
+      ownerId: userId,
+      email: cleanEmail,
+      exp: Date.now() + 7 * 24 * 60 * 60_000,
+    });
+    const profile = store.profiles.find((p) => p.id === userId);
+    res.status(201).json({ token, profile });
+  });
+
+  // 4. User Login (Supabase Auth or Local / Preview mode)
   router.post('/auth/login', async (req, res) => {
     const ip = req.ip || 'unknown';
     if (!checkAuthRateLimit(ip)) {
@@ -297,20 +388,11 @@ export function createApiRouter(): express.Router {
 
     const email = parsed.data.email.toLowerCase();
     const password = parsed.data.password;
-
-    const envEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
-    const envPass = process.env.OWNER_PASSWORD || '';
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      if (envEmail && email !== envEmail) {
-        res.status(403).json({ error: 'Access restricted to designated Owner.' });
-        return;
-      }
-
       const pubClient = getSupabasePublicClient();
-      const admin = getSupabaseAdmin();
-      if (!pubClient || !admin) {
+      if (!pubClient) {
         res.status(503).json({ error: 'Supabase client unavailable.' });
         return;
       }
@@ -329,46 +411,6 @@ export function createApiRouter(): express.Router {
         return;
       }
 
-      // If OWNER_EMAIL & OWNER_PASSWORD are configured in Secrets and match via timingSafeEqual,
-      // ensure the sole Owner account exists in Supabase Auth so login works seamlessly.
-      if (envEmail && envPass) {
-        const emailOk = email === envEmail;
-        const a = Buffer.from(password);
-        const b = Buffer.from(envPass);
-        const passOk = a.length === b.length && crypto.timingSafeEqual(a, b);
-        if (!emailOk || !passOk) {
-          res.status(401).json({ error: 'Invalid owner credentials.' });
-          return;
-        }
-
-        const { error: createErr } = await admin.auth.admin.createUser({
-          email: envEmail,
-          password: envPass,
-          email_confirm: true,
-        });
-        if (createErr && !createErr.message.toLowerCase().includes('already')) {
-          res.status(500).json({ error: createErr.message });
-          return;
-        }
-
-        const retry = await pubClient.auth.signInWithPassword({
-          email: envEmail,
-          password: envPass,
-        });
-        if (retry.error || !retry.data.session?.access_token) {
-          res.status(401).json({
-            error: retry.error?.message || 'Supabase sign-in failed.',
-          });
-          return;
-        }
-        res.json({
-          token: retry.data.session.access_token,
-          refreshToken: retry.data.session.refresh_token,
-          profile: null,
-        });
-        return;
-      }
-
       res.status(401).json({
         error: error?.message || 'Invalid email or password.',
       });
@@ -376,52 +418,62 @@ export function createApiRouter(): express.Router {
     }
 
     const store = readLocalStore();
+    const localUser = (store.users || []).find((u) => u.email === email);
+    if (localUser && verifyPassword(password, localUser.passwordHash)) {
+      seedOwnerDefaultsInStore(store, localUser.id, localUser.email, localUser.fullName);
+      writeLocalStore(store);
+      const token = signSessionToken({
+        ownerId: localUser.id,
+        email: localUser.email,
+        exp: Date.now() + 7 * 24 * 60 * 60_000,
+      });
+      const profile = store.profiles.find((p) => p.id === localUser.id);
+      res.json({ token, profile });
+      return;
+    }
 
+    const envEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
+    const envPass = process.env.OWNER_PASSWORD || '';
     if (envEmail && envPass) {
       const emailOk = email === envEmail;
       const a = Buffer.from(password);
       const b = Buffer.from(envPass);
       const passOk = a.length === b.length && crypto.timingSafeEqual(a, b);
-      if (!emailOk || !passOk) {
-        res.status(401).json({ error: 'Invalid owner credentials.' });
+      if (emailOk && passOk) {
+        const ownerId =
+          store.ownerAuth?.id ||
+          crypto.createHash('sha256').update(envEmail).digest('hex').slice(0, 36);
+        seedOwnerDefaultsInStore(store, ownerId, envEmail, 'MyTime Owner');
+        writeLocalStore(store);
+        const token = signSessionToken({
+          ownerId,
+          email: envEmail,
+          exp: Date.now() + 7 * 24 * 60 * 60_000,
+        });
+        const profile = store.profiles.find((p) => p.id === ownerId);
+        res.json({ token, profile });
         return;
       }
-      const ownerId =
-        store.ownerAuth?.id ||
-        crypto.createHash('sha256').update(envEmail).digest('hex').slice(0, 36);
-      seedOwnerDefaultsInStore(store, ownerId, envEmail, 'MyTime Owner');
-      writeLocalStore(store);
+    }
 
+    const ownerAuth = store.ownerAuth;
+    if (
+      ownerAuth &&
+      ownerAuth.email === email &&
+      verifyPassword(password, ownerAuth.passwordHash)
+    ) {
       const token = signSessionToken({
-        ownerId,
-        email: envEmail,
+        ownerId: ownerAuth.id,
+        email: ownerAuth.email,
         exp: Date.now() + 7 * 24 * 60 * 60_000,
       });
-      const profile = store.profiles.find((p) => p.id === ownerId);
+      const profile = store.profiles.find((p) => p.id === ownerAuth.id);
       res.json({ token, profile });
       return;
     }
 
-    if (!store.ownerAuth) {
-      res.status(400).json({ error: 'Owner account not initialized yet.' });
-      return;
-    }
-
-    if (
-      store.ownerAuth.email !== email ||
-      !verifyPassword(password, store.ownerAuth.passwordHash)
-    ) {
-      res.status(401).json({ error: 'Invalid email or password.' });
-      return;
-    }
-
-    const token = signSessionToken({
-      ownerId: store.ownerAuth.id,
-      email: store.ownerAuth.email,
-      exp: Date.now() + 7 * 24 * 60 * 60_000,
-    });
-    const profile = store.profiles.find((p) => p.id === store.ownerAuth!.id);
-    res.json({ token, profile });
+    res.status(401).json({ error: 'Invalid email or password.' });
+    return;
   });
 
   router.post('/auth/logout', (_req, res) => {

@@ -1,13 +1,20 @@
 import React, { useState } from 'react';
-import { Clock, Lock, ShieldCheck } from 'lucide-react';
+import { Clock, Lock, ShieldCheck, UserPlus, KeyRound } from 'lucide-react';
 import type { LanguageCode, Profile } from '../types/mytime';
 import { TRANSLATIONS } from '../i18n/translations';
-import { apiRequest, getBrowserSupabaseClient, setMemoryAuthToken } from '../utils/api';
+import {
+  apiRequest,
+  getBrowserSupabaseClient,
+  sendPasswordResetEmail,
+  setMemoryAuthToken,
+  signInWithGitHub,
+} from '../utils/api';
 
 interface AuthStatus {
   supabaseConfigured: boolean;
   supabaseUrl?: string | null;
   supabaseAnonKey?: string | null;
+  githubOAuthSupported?: boolean;
   ownerClaimed: boolean;
   envOwnerConfigured: boolean;
 }
@@ -20,6 +27,8 @@ interface AuthScreenProps {
   onAuthenticated: (profile?: Profile | null) => Promise<void>;
 }
 
+type AuthMode = 'signin' | 'signup' | 'forgot';
+
 export const AuthScreen: React.FC<AuthScreenProps> = ({
   authStatus,
   language,
@@ -28,23 +37,117 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   onAuthenticated,
 }) => {
   const t = TRANSLATIONS[language];
-  const isFirstRunClaim =
-    !authStatus.supabaseConfigured &&
-    !authStatus.envOwnerConfigured &&
-    !authStatus.ownerClaimed;
+  const [mode, setMode] = useState<AuthMode>('signin');
 
-  const [fullName, setFullName] = useState('Owner');
+  const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [githubBusy, setGithubBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successNotice, setSuccessNotice] = useState<string | null>(null);
+
+  const handleGitHubLogin = async () => {
+    setError(null);
+    setSuccessNotice(null);
+    setGithubBusy(true);
+
+    try {
+      if (!authStatus.supabaseConfigured) {
+        throw new Error(
+          language === 'bn'
+            ? 'GitHub OAuth ব্যবহারের জন্য Supabase কনফিগারেশন প্রয়োজন। লোকাল মোডে ইমেইল লগইন করুন।'
+            : 'Supabase configuration is required for GitHub OAuth. Use email login in local mode.'
+        );
+      }
+      const res = await signInWithGitHub();
+      if (res.error) {
+        throw new Error(res.error);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'GitHub OAuth login failed.');
+      setGithubBusy(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim()) {
+      setError(language === 'bn' ? 'দয়া করে আপনার ইমেইল প্রদান করুন।' : 'Please provide your email address.');
+      return;
+    }
+    setError(null);
+    setSuccessNotice(null);
+    setSubmitting(true);
+    try {
+      const res = await sendPasswordResetEmail(email.trim());
+      setSuccessNotice(res.message || t.resetSentSuccess);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to send password reset email.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSuccessNotice(null);
     setSubmitting(true);
 
     try {
+      const cleanEmail = email.trim().toLowerCase();
+      const cleanPass = password;
+
+      if (mode === 'signup') {
+        const res = await apiRequest<{
+          token?: string;
+          refreshToken?: string;
+          profile?: Profile | null;
+          requiresConfirmation?: boolean;
+          message?: string;
+        }>('/api/auth/register', {
+          method: 'POST',
+          body: JSON.stringify({
+            full_name: fullName.trim() || cleanEmail.split('@')[0],
+            email: cleanEmail,
+            password: cleanPass,
+          }),
+        });
+
+        if (res.requiresConfirmation) {
+          setSuccessNotice(
+            res.message ||
+              (language === 'bn'
+                ? 'অ্যাকাউন্ট তৈরি হয়েছে! অনুগ্রহ করে আপনার ইমেইল ইনবক্স চেক করে ইমেইল নিশ্চিত করুন।'
+                : 'Account created! Please check your email to verify your address.')
+          );
+          setMode('signin');
+          return;
+        }
+
+        if (res.token) {
+          setMemoryAuthToken(res.token);
+          if (authStatus.supabaseConfigured && res.refreshToken) {
+            const sb = getBrowserSupabaseClient(
+              authStatus.supabaseUrl,
+              authStatus.supabaseAnonKey
+            );
+            if (sb) {
+              await sb.auth
+                .setSession({
+                  access_token: res.token,
+                  refresh_token: res.refreshToken,
+                })
+                .catch(() => {});
+            }
+          }
+          await onAuthenticated(res.profile);
+          return;
+        }
+      }
+
+      // Default: Sign In
       if (authStatus.supabaseConfigured) {
         const sb = getBrowserSupabaseClient(
           authStatus.supabaseUrl,
@@ -52,8 +155,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         );
         if (sb && !authStatus.envOwnerConfigured) {
           const { data, error: sbErr } = await sb.auth.signInWithPassword({
-            email: email.trim(),
-            password,
+            email: cleanEmail,
+            password: cleanPass,
           });
           if (!sbErr && data.session?.access_token) {
             setMemoryAuthToken(data.session.access_token);
@@ -70,8 +173,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         }>('/api/auth/login', {
           method: 'POST',
           body: JSON.stringify({
-            email: email.trim(),
-            password,
+            email: cleanEmail,
+            password: cleanPass,
           }),
         });
         if (sb && res.refreshToken) {
@@ -87,34 +190,19 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         return;
       }
 
-      if (isFirstRunClaim) {
-        const res = await apiRequest<{ token: string; profile: Profile }>(
-          '/api/auth/claim',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              full_name: fullName.trim(),
-              email: email.trim(),
-              password,
-            }),
-          }
-        );
-        setMemoryAuthToken(res.token);
-        await onAuthenticated(res.profile);
-      } else {
-        const res = await apiRequest<{ token: string; profile: Profile }>(
-          '/api/auth/login',
-          {
-            method: 'POST',
-            body: JSON.stringify({
-              email: email.trim(),
-              password,
-            }),
-          }
-        );
-        setMemoryAuthToken(res.token);
-        await onAuthenticated(res.profile);
-      }
+      // Local / Preview mode
+      const res = await apiRequest<{ token: string; profile: Profile }>(
+        '/api/auth/login',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            email: cleanEmail,
+            password: cleanPass,
+          }),
+        }
+      );
+      setMemoryAuthToken(res.token);
+      await onAuthenticated(res.profile);
     } catch (err) {
       setMemoryAuthToken(null);
       setError(err instanceof Error ? err.message : 'Authentication failed.');
@@ -136,7 +224,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <button
             type="button"
             onClick={() => onLanguageChange('bn')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors cursor-pointer ${
               language === 'bn'
                 ? 'bg-[#4A90E2] text-[#FFFFFF]'
                 : 'bg-[#FFFFFF] text-[#000000]'
@@ -147,7 +235,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <button
             type="button"
             onClick={() => onLanguageChange('en')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors ${
+            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors cursor-pointer ${
               language === 'en'
                 ? 'bg-[#4A90E2] text-[#FFFFFF]'
                 : 'bg-[#FFFFFF] text-[#000000]'
@@ -159,22 +247,36 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       </header>
 
       <main className="flex-1 flex items-center justify-center py-10">
-        <div className="w-full max-w-md border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-8">
-          <div className="flex items-center gap-3 mb-4">
-            {isFirstRunClaim ? (
-              <ShieldCheck className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+        <div className="w-full max-w-md border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-8 shadow-sm">
+          {/* Card Header */}
+          <div className="flex items-center gap-3 mb-3">
+            {mode === 'signup' ? (
+              <UserPlus className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+            ) : mode === 'forgot' ? (
+              <KeyRound className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
             ) : (
               <Lock className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
             )}
             <h1 className="text-2xl font-bold text-[#000000] text-balance">
-              {isFirstRunClaim ? t.ownerSetupTitle : t.ownerLoginTitle}
+              {mode === 'signup'
+                ? t.signUpTab
+                : mode === 'forgot'
+                ? t.forgotPasswordTab
+                : t.ownerLoginTitle}
             </h1>
           </div>
 
           <p className="text-sm text-[#000000] leading-relaxed mb-6">
-            {isFirstRunClaim ? t.ownerSetupSubtitle : t.ownerLoginSubtitle}
+            {mode === 'signup'
+              ? t.ownerSetupSubtitle
+              : mode === 'forgot'
+              ? language === 'bn'
+                ? 'আপনার নিবন্ধিত ইমেইল লিখুন, আমরা পাসওয়ার্ড রিসেট করার লিংক পাঠাবো।'
+                : 'Enter your registered email and we will send you a reset link.'
+              : t.ownerLoginSubtitle}
           </p>
 
+          {/* Feedback Alerts */}
           {(error || sessionNotice) && (
             <div
               role="alert"
@@ -184,81 +286,218 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {isFirstRunClaim && (
+          {successNotice && (
+            <div
+              role="status"
+              className="mb-5 p-3 rounded-xl border-2 border-[#4A90E2] bg-[#FFFFFF] text-sm font-medium text-[#000000]"
+            >
+              {successNotice}
+            </div>
+          )}
+
+          {/* 1. Continue with GitHub Button */}
+          {mode !== 'forgot' && (
+            <div className="mb-6 space-y-4">
+              <button
+                type="button"
+                onClick={handleGitHubLogin}
+                disabled={githubBusy}
+                className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[#000000] bg-[#FFFFFF] text-[#000000] hover:bg-[#F8FAFC] text-sm font-semibold min-h-[44px] cursor-pointer transition-colors disabled:opacity-60"
+              >
+                <svg
+                  className="w-5 h-5 text-[#000000]"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    fillRule="evenodd"
+                    clipRule="evenodd"
+                    d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"
+                  />
+                </svg>
+                <span>{githubBusy ? '...' : t.continueWithGithub}</span>
+              </button>
+
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-[#4A90E2]/40" />
+                <span className="text-xs text-[#000000]">{t.orContinueWithEmail}</span>
+                <div className="flex-1 h-px bg-[#4A90E2]/40" />
+              </div>
+            </div>
+          )}
+
+          {/* 2. Mode Selector Tabs */}
+          <div className="flex items-center gap-1 p-1 mb-5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setSuccessNotice(null);
+                setMode('signin');
+              }}
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                mode === 'signin'
+                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                  : 'bg-[#FFFFFF] text-[#000000]'
+              }`}
+            >
+              {t.signInTab}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setSuccessNotice(null);
+                setMode('signup');
+              }}
+              className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
+                mode === 'signup'
+                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                  : 'bg-[#FFFFFF] text-[#000000]'
+              }`}
+            >
+              {t.signUpTab}
+            </button>
+          </div>
+
+          {/* 3. Authentication Forms */}
+          {mode === 'forgot' ? (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
                 <label
-                  htmlFor="auth-fullname"
+                  htmlFor="auth-email-forgot"
                   className="block text-sm font-semibold text-[#000000] mb-1.5"
                 >
-                  {t.fullName}
+                  {t.email}
                 </label>
                 <input
-                  id="auth-fullname"
-                  type="text"
+                  id="auth-email-forgot"
+                  type="email"
                   required
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@example.com"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
                 />
               </div>
-            )}
 
-            <div>
-              <label
-                htmlFor="auth-email"
-                className="block text-sm font-semibold text-[#000000] mb-1.5"
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3 px-4 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer"
               >
-                {t.email}
-              </label>
-              <input
-                id="auth-email"
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="owner@example.com"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
-              />
-            </div>
+                {submitting ? '...' : t.forgotPasswordBtn}
+              </button>
 
-            <div>
-              <label
-                htmlFor="auth-password"
-                className="block text-sm font-semibold text-[#000000] mb-1.5"
+              <div className="text-center pt-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setSuccessNotice(null);
+                    setMode('signin');
+                  }}
+                  className="text-xs font-semibold text-[#4A90E2] hover:underline cursor-pointer"
+                >
+                  {t.backToLogin}
+                </button>
+              </div>
+            </form>
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'signup' && (
+                <div>
+                  <label
+                    htmlFor="auth-fullname"
+                    className="block text-sm font-semibold text-[#000000] mb-1.5"
+                  >
+                    {t.fullName}
+                  </label>
+                  <input
+                    id="auth-fullname"
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Your Name"
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="block text-sm font-semibold text-[#000000] mb-1.5"
+                >
+                  {t.email}
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="user@example.com"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label
+                    htmlFor="auth-password"
+                    className="block text-sm font-semibold text-[#000000]"
+                  >
+                    {t.password}
+                  </label>
+                  {mode === 'signin' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setSuccessNotice(null);
+                        setMode('forgot');
+                      }}
+                      className="text-xs text-[#4A90E2] hover:underline cursor-pointer"
+                    >
+                      {t.forgotPasswordTab}
+                    </button>
+                  )}
+                </div>
+                <input
+                  id="auth-password"
+                  type="password"
+                  required
+                  minLength={mode === 'signup' ? 8 : 1}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3 px-4 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer"
               >
-                {t.password}
-              </label>
-              <input
-                id="auth-password"
-                type="password"
-                required
-                minLength={isFirstRunClaim ? 8 : 1}
-                autoComplete={isFirstRunClaim ? 'new-password' : 'current-password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3 px-4 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer"
-            >
-              {submitting
-                ? '...'
-                : isFirstRunClaim
-                ? t.createOwnerBtn
-                : t.loginBtn}
-            </button>
-          </form>
+                {submitting
+                  ? '...'
+                  : mode === 'signup'
+                  ? t.signUpTab
+                  : t.loginBtn}
+              </button>
+            </form>
+          )}
         </div>
       </main>
 
       <footer className="max-w-5xl w-full mx-auto text-center text-xs text-[#000000] py-2 border-t border-[#4A90E2]">
-        MyTime · Owner-Only Private Workspace · Asia/Dhaka Default
+        MyTime · Multi-User Cloud & Local Workspace · Asia/Dhaka Default
       </footer>
     </div>
   );

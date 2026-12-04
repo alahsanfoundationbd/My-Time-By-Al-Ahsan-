@@ -31,6 +31,14 @@ export interface LocalDbSchema {
     email: string;
     passwordHash: string; // salt:hash via scrypt
   } | null;
+  users?: Array<{
+    id: string;
+    email: string;
+    passwordHash: string;
+    fullName: string;
+    role: 'owner' | 'user';
+    avatarUrl?: string | null;
+  }>;
   profiles: Profile[];
   categories: Category[];
   reminders: Reminder[];
@@ -208,31 +216,39 @@ export function writeLocalStore(data: LocalDbSchema): void {
   fs.renameSync(tmpFile, DATA_FILE);
 }
 
-export function seedOwnerDefaultsInStore(
+export function seedUserDefaultsInStore(
   store: LocalDbSchema,
-  ownerId: string,
+  userId: string,
   email: string,
-  fullName: string
+  fullName: string,
+  role: 'owner' | 'user' = 'user',
+  avatarUrl?: string | null
 ): void {
   const now = new Date().toISOString();
 
-  if (!store.profiles.some((p) => p.id === ownerId)) {
+  const existingProfile = store.profiles.find((p) => p.id === userId);
+  if (!existingProfile) {
     store.profiles.push({
-      id: ownerId,
+      id: userId,
       email,
       full_name: fullName,
-      role: 'owner',
+      role,
+      avatar_url: avatarUrl ?? null,
       timezone: 'Asia/Dhaka',
       language: 'bn',
       created_at: now,
       updated_at: now,
     });
+  } else {
+    if (avatarUrl && !existingProfile.avatar_url) {
+      existingProfile.avatar_url = avatarUrl;
+    }
   }
 
-  if (!store.app_settings.some((s) => s.owner_id === ownerId)) {
+  if (!store.app_settings.some((s) => s.owner_id === userId)) {
     store.app_settings.push({
       id: crypto.randomUUID(),
-      owner_id: ownerId,
+      owner_id: userId,
       notifications_enabled: true,
       sound_enabled: true,
       default_sound: 'default',
@@ -245,10 +261,10 @@ export function seedOwnerDefaultsInStore(
     });
   }
 
-  if (!store.prayer_settings.some((p) => p.owner_id === ownerId)) {
+  if (!store.prayer_settings.some((p) => p.owner_id === userId)) {
     store.prayer_settings.push({
       id: crypto.randomUUID(),
-      owner_id: ownerId,
+      owner_id: userId,
       fajr_time: '05:05',
       fajr_jamaat: '05:25',
       dhuhr_time: '12:05',
@@ -270,21 +286,21 @@ export function seedOwnerDefaultsInStore(
     });
   }
 
-  if (!store.categories.some((c) => c.owner_id === ownerId)) {
-    const defaults = [
-      { name: 'General', name_bn: 'সাধারণ', icon: 'bookmark' },
-      { name: 'Work', name_bn: 'কাজ', icon: 'briefcase' },
-      { name: 'Prayer & Ibadah', name_bn: 'নামাজ ও ইবাদত', icon: 'moon' },
-      { name: 'Health', name_bn: 'স্বাস্থ্য', icon: 'heart' },
-      { name: 'Family', name_bn: 'পরিবার', icon: 'users' },
-    ];
-    for (const d of defaults) {
+  const defaultCats: Array<[string, string, string]> = [
+    ['General', 'সাধারণ', 'bookmark'],
+    ['Work', 'কাজ', 'briefcase'],
+    ['Prayer & Ibadah', 'নামাজ ও ইবাদত', 'moon'],
+    ['Health', 'স্বাস্থ্য', 'heart'],
+    ['Family', 'পরিবার', 'users'],
+  ];
+  for (const [name, nameBn, icon] of defaultCats) {
+    if (!store.categories.some((c) => c.owner_id === userId && c.name === name)) {
       store.categories.push({
         id: crypto.randomUUID(),
-        owner_id: ownerId,
-        name: d.name,
-        name_bn: d.name_bn,
-        icon: d.icon,
+        owner_id: userId,
+        name,
+        name_bn: nameBn,
+        icon,
         is_default: true,
         created_at: now,
         updated_at: now,
@@ -292,6 +308,16 @@ export function seedOwnerDefaultsInStore(
     }
   }
 }
+
+export function seedOwnerDefaultsInStore(
+  store: LocalDbSchema,
+  ownerId: string,
+  email: string,
+  fullName: string = 'Owner'
+): void {
+  seedUserDefaultsInStore(store, ownerId, email, fullName, 'owner');
+}
+
 
 export function syncPrayerLogsForDate(
   store: LocalDbSchema,
@@ -477,10 +503,11 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
   );
 }
 
-export async function ensureSupabaseOwnerProfile(
+export async function ensureSupabaseUserProfile(
   admin: SupabaseClient,
   userId: string,
-  email: string
+  email: string,
+  userMetadata?: Record<string, unknown> | null
 ): Promise<Profile> {
   const { data: existing, error: selectError } = await admin
     .from('profiles')
@@ -492,33 +519,62 @@ export async function ensureSupabaseOwnerProfile(
     if (isMissingTableError(selectError)) {
       throw new SupabaseSchemaMissingError();
     }
-    throw new Error(`Failed to query owner profile: ${selectError.message}`);
+    throw new Error(`Failed to query user profile: ${selectError.message}`);
   }
 
-  const profile: Profile = existing
-    ? (existing as Profile)
-    : await (async () => {
-        const { data: created, error } = await admin
-          .from('profiles')
-          .insert({
-            id: userId,
-            email,
-            full_name: email.split('@')[0] || 'Owner',
-            role: 'owner',
-            timezone: 'Asia/Dhaka',
-            language: 'bn',
-          })
-          .select('*')
-          .single();
+  const configuredOwnerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
+  const isOwner = Boolean(
+    configuredOwnerEmail && email.toLowerCase() === configuredOwnerEmail
+  );
+  const targetRole: 'owner' | 'user' = isOwner ? 'owner' : 'user';
 
-        if (error) {
-          if (isMissingTableError(error)) {
-            throw new SupabaseSchemaMissingError();
-          }
-          throw new Error(`Failed to initialize owner profile: ${error.message}`);
-        }
-        return created as Profile;
-      })();
+  const metadataName =
+    (typeof userMetadata?.full_name === 'string' && userMetadata.full_name) ||
+    (typeof userMetadata?.name === 'string' && userMetadata.name) ||
+    (typeof userMetadata?.user_name === 'string' && userMetadata.user_name) ||
+    '';
+  const metadataAvatar =
+    (typeof userMetadata?.avatar_url === 'string' && userMetadata.avatar_url) ||
+    (typeof userMetadata?.picture === 'string' && userMetadata.picture) ||
+    null;
+
+  let profile: Profile;
+
+  if (existing) {
+    profile = existing as Profile;
+    if (metadataAvatar && !profile.avatar_url) {
+      const { data: updated } = await admin
+        .from('profiles')
+        .update({ avatar_url: metadataAvatar, updated_at: new Date().toISOString() })
+        .eq('id', userId)
+        .select('*')
+        .single();
+      if (updated) profile = updated as Profile;
+    }
+  } else {
+    const fallbackName = metadataName || email.split('@')[0] || (isOwner ? 'Owner' : 'User');
+    const { data: created, error } = await admin
+      .from('profiles')
+      .insert({
+        id: userId,
+        email,
+        full_name: fallbackName,
+        role: targetRole,
+        avatar_url: metadataAvatar,
+        timezone: 'Asia/Dhaka',
+        language: 'bn',
+      })
+      .select('*')
+      .single();
+
+    if (error) {
+      if (isMissingTableError(error)) {
+        throw new SupabaseSchemaMissingError();
+      }
+      throw new Error(`Failed to initialize user profile: ${error.message}`);
+    }
+    profile = created as Profile;
+  }
 
   // Seed default app_settings & prayer_settings & categories if missing
   const [appSetRes, prayerSetRes, catRes] = await Promise.all([
@@ -557,6 +613,8 @@ export async function ensureSupabaseOwnerProfile(
 
   return profile;
 }
+
+export const ensureSupabaseOwnerProfile = ensureSupabaseUserProfile;
 
 export function buildPrayerReminderSchedules(
   store: LocalDbSchema,
