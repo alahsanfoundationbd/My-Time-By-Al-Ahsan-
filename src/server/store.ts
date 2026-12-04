@@ -44,7 +44,9 @@ export interface LocalDbSchema {
   app_settings: AppSettings[];
 }
 
-const DATA_DIR = path.resolve(process.cwd(), '.data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join('/tmp', 'mytime-data')
+  : path.resolve(process.cwd(), '.data');
 const DATA_FILE = path.join(DATA_DIR, 'mytime-store.json');
 
 const globalForSession = globalThis as unknown as {
