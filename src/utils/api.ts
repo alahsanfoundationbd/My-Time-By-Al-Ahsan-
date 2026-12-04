@@ -12,18 +12,21 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: ApiErrorCode;
   readonly path: string;
+  readonly serverCode?: string;
 
   constructor(
     message: string,
     status: number,
     code: ApiErrorCode,
-    path: string
+    path: string,
+    serverCode?: string
   ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.path = path;
+    this.serverCode = serverCode;
   }
 }
 
@@ -249,12 +252,20 @@ export async function apiRequest<T>(
       typeof json === 'object' && json !== null && 'error' in json
         ? String((json as { error: unknown }).error)
         : `Request to ${path} failed with status ${res.status}`;
+    const serverCode =
+      typeof json === 'object' &&
+      json !== null &&
+      'code' in json &&
+      typeof (json as { code: unknown }).code === 'string'
+        ? (json as { code: string }).code
+        : undefined;
     const code = classifyHttpError(res.status);
 
     console.warn('[MyTime API] Request error', {
       path,
       status: res.status,
       code,
+      serverCode,
       error: errMsg,
     });
 
@@ -265,7 +276,7 @@ export async function apiRequest<T>(
       }
     }
 
-    throw new ApiError(errMsg, res.status, code, path);
+    throw new ApiError(errMsg, res.status, code, path, serverCode);
   }
 
   return json as T;

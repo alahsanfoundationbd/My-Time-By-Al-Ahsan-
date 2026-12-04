@@ -455,16 +455,45 @@ export function createNextRecurringReminderLocal(
   return nextReminder;
 }
 
+export class SupabaseSchemaMissingError extends Error {
+  readonly code = 'SUPABASE_SCHEMA_MISSING';
+  constructor() {
+    super(
+      'Supabase tables are not initialized yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.'
+    );
+    this.name = 'SupabaseSchemaMissingError';
+  }
+}
+
+function isMissingTableError(error: { code?: string; message?: string } | null): boolean {
+  if (!error) return false;
+  const msg = (error.message || '').toLowerCase();
+  return (
+    msg.includes('does not exist') ||
+    msg.includes('schema cache') ||
+    msg.includes('could not find the table') ||
+    error.code === '42P01' ||
+    error.code === 'PGRST205'
+  );
+}
+
 export async function ensureSupabaseOwnerProfile(
   admin: SupabaseClient,
   userId: string,
   email: string
 ): Promise<Profile> {
-  const { data: existing } = await admin
+  const { data: existing, error: selectError } = await admin
     .from('profiles')
     .select('*')
     .eq('id', userId)
     .maybeSingle();
+
+  if (selectError) {
+    if (isMissingTableError(selectError)) {
+      throw new SupabaseSchemaMissingError();
+    }
+    throw new Error(`Failed to query owner profile: ${selectError.message}`);
+  }
 
   const profile: Profile = existing
     ? (existing as Profile)
@@ -483,46 +512,48 @@ export async function ensureSupabaseOwnerProfile(
           .single();
 
         if (error) {
-          const msg = error.message || '';
-          if (
-            msg.includes('does not exist') ||
-            msg.includes('schema cache') ||
-            error.code === '42P01' ||
-            error.code === 'PGRST205'
-          ) {
-            throw new Error(
-              'Supabase tables are not initialized yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.'
-            );
+          if (isMissingTableError(error)) {
+            throw new SupabaseSchemaMissingError();
           }
-          throw new Error(`Failed to initialize owner profile: ${msg}`);
+          throw new Error(`Failed to initialize owner profile: ${error.message}`);
         }
         return created as Profile;
       })();
 
   // Seed default app_settings & prayer_settings & categories if missing
-  await admin
-    .from('app_settings')
-    .upsert(
-      {
-        owner_id: userId,
-        timezone: 'Asia/Dhaka',
-        language: 'bn',
-      },
-      { onConflict: 'owner_id', ignoreDuplicates: true }
-    );
-  await admin
-    .from('prayer_settings')
-    .upsert({ owner_id: userId }, { onConflict: 'owner_id', ignoreDuplicates: true });
-  await admin.from('categories').upsert(
-    [
-      { owner_id: userId, name: 'General', name_bn: 'সাধারণ', icon: 'bookmark', is_default: true },
-      { owner_id: userId, name: 'Work', name_bn: 'কাজ', icon: 'briefcase', is_default: true },
-      { owner_id: userId, name: 'Prayer & Ibadah', name_bn: 'নামাজ ও ইবাদত', icon: 'moon', is_default: true },
-      { owner_id: userId, name: 'Health', name_bn: 'স্বাস্থ্য', icon: 'heart', is_default: true },
-      { owner_id: userId, name: 'Family', name_bn: 'পরিবার', icon: 'users', is_default: true },
-    ],
-    { onConflict: 'owner_id,name', ignoreDuplicates: true }
-  );
+  const [appSetRes, prayerSetRes, catRes] = await Promise.all([
+    admin
+      .from('app_settings')
+      .upsert(
+        {
+          owner_id: userId,
+          timezone: 'Asia/Dhaka',
+          language: 'bn',
+        },
+        { onConflict: 'owner_id', ignoreDuplicates: true }
+      ),
+    admin
+      .from('prayer_settings')
+      .upsert({ owner_id: userId }, { onConflict: 'owner_id', ignoreDuplicates: true }),
+    admin.from('categories').upsert(
+      [
+        { owner_id: userId, name: 'General', name_bn: 'সাধারণ', icon: 'bookmark', is_default: true },
+        { owner_id: userId, name: 'Work', name_bn: 'কাজ', icon: 'briefcase', is_default: true },
+        { owner_id: userId, name: 'Prayer & Ibadah', name_bn: 'নামাজ ও ইবাদত', icon: 'moon', is_default: true },
+        { owner_id: userId, name: 'Health', name_bn: 'স্বাস্থ্য', icon: 'heart', is_default: true },
+        { owner_id: userId, name: 'Family', name_bn: 'পরিবার', icon: 'users', is_default: true },
+      ],
+      { onConflict: 'owner_id,name', ignoreDuplicates: true }
+    ),
+  ]);
+
+  if (
+    isMissingTableError(appSetRes.error) ||
+    isMissingTableError(prayerSetRes.error) ||
+    isMissingTableError(catRes.error)
+  ) {
+    throw new SupabaseSchemaMissingError();
+  }
 
   return profile;
 }

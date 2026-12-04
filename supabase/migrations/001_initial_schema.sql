@@ -239,36 +239,47 @@ ALTER TABLE public.habits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.habit_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_settings ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "Owner full access profiles" ON public.profiles;
 CREATE POLICY "Owner full access profiles" ON public.profiles
   FOR ALL USING (auth.uid() = id) WITH CHECK (auth.uid() = id);
 
+DROP POLICY IF EXISTS "Owner full access categories" ON public.categories;
 CREATE POLICY "Owner full access categories" ON public.categories
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access reminders" ON public.reminders;
 CREATE POLICY "Owner full access reminders" ON public.reminders
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access reminder_schedules" ON public.reminder_schedules;
 CREATE POLICY "Owner full access reminder_schedules" ON public.reminder_schedules
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access notification_subscriptions" ON public.notification_subscriptions;
 CREATE POLICY "Owner full access notification_subscriptions" ON public.notification_subscriptions
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access notification_logs" ON public.notification_logs;
 CREATE POLICY "Owner full access notification_logs" ON public.notification_logs
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access prayer_settings" ON public.prayer_settings;
 CREATE POLICY "Owner full access prayer_settings" ON public.prayer_settings
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access prayer_times" ON public.prayer_times;
 CREATE POLICY "Owner full access prayer_times" ON public.prayer_times
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access habits" ON public.habits;
 CREATE POLICY "Owner full access habits" ON public.habits
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access habit_logs" ON public.habit_logs;
 CREATE POLICY "Owner full access habit_logs" ON public.habit_logs
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 
+DROP POLICY IF EXISTS "Owner full access app_settings" ON public.app_settings;
 CREATE POLICY "Owner full access app_settings" ON public.app_settings
   FOR ALL USING (auth.uid() = owner_id) WITH CHECK (auth.uid() = owner_id);
 

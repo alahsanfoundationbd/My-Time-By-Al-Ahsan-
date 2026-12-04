@@ -70,6 +70,7 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadErrorCode, setLoadErrorCode] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [language, setLanguage] = useState<LanguageCode>('bn');
@@ -176,14 +177,18 @@ export default function App() {
           }
         }
       } catch (err) {
-        console.error(
-          '[MyTime Init] Startup connection failed:',
-          err instanceof Error ? err.message : 'Unknown error'
-        );
+        const msg =
+          err instanceof Error ? err.message : 'Unable to reach MyTime server.';
+        const code =
+          err instanceof ApiError ? err.serverCode || err.code : null;
+        if (code === 'SUPABASE_SCHEMA_MISSING') {
+          console.warn('[MyTime Init] Database schema setup required:', msg);
+        } else {
+          console.error('[MyTime Init] Startup connection failed:', msg);
+        }
         if (active) {
-          setLoadError(
-            err instanceof Error ? err.message : 'Unable to reach MyTime server.'
-          );
+          setLoadError(msg);
+          setLoadErrorCode(code);
         }
       } finally {
         markAuthReady();
@@ -304,6 +309,8 @@ export default function App() {
     setMemoryAuthToken(null);
     setAuthenticated(false);
     setData(null);
+    setLoadError(null);
+    setLoadErrorCode(null);
     setAuthNotice(null);
     const status = await apiRequest<AuthStatusResponse>('/api/auth/status', {
       skipAuthWait: true,
@@ -322,18 +329,48 @@ export default function App() {
   }
 
   if (loadError) {
+    const isSchemaMissing =
+      loadErrorCode === 'SUPABASE_SCHEMA_MISSING' ||
+      loadError.includes('001_initial_schema.sql');
     return (
       <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
-        <div className="max-w-md border-2 border-[#4A90E2] rounded-2xl p-6 space-y-4">
-          <h1 className="text-lg font-bold text-[#000000]">Connection Error</h1>
-          <p className="text-sm text-[#000000]">{loadError}</p>
-          <button
-            type="button"
-            onClick={() => window.location.reload()}
-            className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
-          >
-            Reload
-          </button>
+        <div className="max-w-lg w-full border-2 border-[#4A90E2] rounded-2xl p-6 space-y-4 bg-[#FFFFFF]">
+          <h1 className="text-lg font-bold text-[#000000]">
+            {isSchemaMissing ? 'Database Setup Required' : 'Connection Error'}
+          </h1>
+          <p className="text-sm text-[#000000] leading-relaxed">{loadError}</p>
+          {isSchemaMissing && (
+            <ol className="list-decimal pl-5 space-y-1.5 text-sm text-[#000000]">
+              <li>Open your Supabase Dashboard and go to SQL Editor.</li>
+              <li>
+                Copy and run <code>supabase/migrations/001_initial_schema.sql</code>.
+              </li>
+              <li>
+                Optionally run <code>supabase/migrations/002_supabase_cron_vault.sql</code>{' '}
+                for automated minute-level reminders, then click Retry below.
+              </li>
+            </ol>
+          )}
+          <div className="flex flex-wrap gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+            >
+              {isSchemaMissing ? 'Retry' : 'Reload'}
+            </button>
+            {(authStatus?.supabaseConfigured || getMemoryAuthToken()) && (
+              <button
+                type="button"
+                onClick={() => {
+                  void handleLogout();
+                }}
+                className="px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-semibold cursor-pointer"
+              >
+                Sign Out
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );

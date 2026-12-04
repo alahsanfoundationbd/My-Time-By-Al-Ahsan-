@@ -35,6 +35,7 @@ import {
   regenerateSchedulesForReminder,
   seedOwnerDefaultsInStore,
   signSessionToken,
+  SupabaseSchemaMissingError,
   syncPrayerLogsForDate,
   verifyPassword,
   verifySessionToken,
@@ -556,6 +557,13 @@ export function createApiRouter(): express.Router {
         });
         return;
       } catch (err) {
+        if (err instanceof SupabaseSchemaMissingError) {
+          res.status(503).json({
+            error: err.message,
+            code: err.code,
+          });
+          return;
+        }
         res.status(500).json({
           error: err instanceof Error ? err.message : 'Database load error.',
         });

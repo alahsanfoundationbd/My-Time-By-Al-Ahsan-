@@ -98,3 +98,33 @@ test('apiRequest classifies 401 and invokes unauthorized handler without trigger
     globalThis.fetch = originalFetch;
   }
 });
+
+test('apiRequest preserves serverCode for SUPABASE_SCHEMA_MISSING (503)', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async () =>
+    new Response(
+      JSON.stringify({
+        error:
+          'Supabase tables are not initialized yet. Run supabase/migrations/001_initial_schema.sql in your Supabase SQL Editor.',
+        code: 'SUPABASE_SCHEMA_MISSING',
+      }),
+      {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }
+    )) as typeof fetch;
+
+  try {
+    markAuthReady();
+    await assert.rejects(
+      () => apiRequest('/api/dashboard'),
+      (err: unknown) =>
+        err instanceof ApiError &&
+        err.status === 503 &&
+        err.code === 'SERVER_ERROR' &&
+        err.serverCode === 'SUPABASE_SCHEMA_MISSING'
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
