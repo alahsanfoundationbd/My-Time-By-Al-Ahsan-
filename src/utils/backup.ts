@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { MyTimeBackupPayload } from '../types/mytime';
+import type { MyTimeBackupPayload } from '../types/mytime.js';
 
 const reminderSchema = z.object({
   id: z.string().min(1),

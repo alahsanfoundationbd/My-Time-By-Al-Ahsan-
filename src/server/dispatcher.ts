@@ -5,8 +5,8 @@ import type {
   NotificationSubscription,
   Reminder,
   ReminderSchedule,
-} from '../types/mytime';
-import { evaluateMissedRecovery } from '../utils/timezone';
+} from '../types/mytime.js';
+import { evaluateMissedRecovery } from '../utils/timezone.js';
 import {
   appendLogEntry,
   createNextRecurringReminderLocal,
@@ -14,7 +14,7 @@ import {
   getSystemCapabilities,
   readLocalStore,
   writeLocalStore,
-} from './store';
+} from './store.js';
 
 export interface DispatchSummary {
   executedAt: string;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateBackupJson, buildBackupPayload } from './backup';
+import { validateBackupJson, buildBackupPayload } from './backup.js';
 
 test('Validates complete MyTime backup payload', () => {
   const payload = buildBackupPayload({

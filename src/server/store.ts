@@ -17,13 +17,13 @@ import type {
   Reminder,
   ReminderSchedule,
   SystemCapabilities,
-} from '../types/mytime';
+} from '../types/mytime.js';
 import {
   buildScheduleSlots,
   computeNextOccurrence,
   getTodayDateInTimezone,
   localDateTimeToUtcIso,
-} from '../utils/timezone';
+} from '../utils/timezone.js';
 
 export interface LocalDbSchema {
   ownerAuth: {

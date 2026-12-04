@@ -6,7 +6,7 @@ import {
   computeNextOccurrence,
   buildScheduleSlots,
   evaluateMissedRecovery,
-} from './timezone';
+} from './timezone.js';
 
 test('Asia/Dhaka (UTC+6) local date/time converts accurately to UTC ISO', () => {
   const utcIso = localDateTimeToUtcIso('2026-12-04', '14:30', 'Asia/Dhaka');

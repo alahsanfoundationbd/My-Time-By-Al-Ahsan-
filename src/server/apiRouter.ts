@@ -10,18 +10,18 @@ import type {
   PrayerSettings,
   Profile,
   Reminder,
-} from '../types/mytime';
-import { validateBackupJson, buildBackupPayload } from '../utils/backup';
+} from '../types/mytime.js';
+import { validateBackupJson, buildBackupPayload } from '../utils/backup.js';
 import {
   getTodayDateInTimezone,
   isValidTimeZone,
   localDateTimeToUtcIso,
-} from '../utils/timezone';
+} from '../utils/timezone.js';
 import {
   runNotificationDispatcher,
   sendWebPushToSubscription,
   verifyCronAuthorization,
-} from './dispatcher';
+} from './dispatcher.js';
 import {
   appendLogEntry,
   buildPrayerReminderSchedules,
@@ -39,7 +39,7 @@ import {
   verifyPassword,
   verifySessionToken,
   writeLocalStore,
-} from './store';
+} from './store.js';
 
 interface AuthedRequest extends Request {
   owner?: { id: string; email: string };

@@ -1,4 +1,4 @@
-import type { RepeatType, RepeatUnit, RecoveryPolicy } from '../types/mytime';
+import type { RepeatType, RepeatUnit, RecoveryPolicy } from '../types/mytime.js';
 
 export const DEFAULT_TIMEZONE = 'Asia/Dhaka';
 

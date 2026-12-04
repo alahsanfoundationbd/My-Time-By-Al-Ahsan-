@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import {
   runNotificationDispatcher,
   verifyCronAuthorization,
-} from '../../src/server/dispatcher';
+} from '../../src/server/dispatcher.js';
 
 export default async function handler(req: Request, res: Response) {
   res.setHeader('Cache-Control', 'no-store');

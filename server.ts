@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
-import { createApiRouter } from './src/server/apiRouter';
+import { createApiRouter } from './src/server/apiRouter.js';
 
 async function startServer() {
   const app = express();
