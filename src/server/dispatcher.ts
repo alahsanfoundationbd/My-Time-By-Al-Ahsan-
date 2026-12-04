@@ -10,6 +10,7 @@ import { evaluateMissedRecovery } from '../utils/timezone.js';
 import {
   appendLogEntry,
   createNextRecurringReminderLocal,
+  createNextSupabaseRecurringReminder,
   getSupabaseAdmin,
   getSystemCapabilities,
   readLocalStore,
@@ -34,9 +35,9 @@ export interface DispatchSummary {
 }
 
 function configureWebPush(): { ok: boolean; error?: string } {
-  const publicKey = process.env.VAPID_PUBLIC_KEY || '';
-  const privateKey = process.env.VAPID_PRIVATE_KEY || '';
-  const subject = process.env.VAPID_SUBJECT || 'mailto:admin@mytime.local';
+  const publicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+  const privateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+  const subject = (process.env.VAPID_SUBJECT || 'mailto:admin@mytime.local').trim();
 
   if (!publicKey || !privateKey) {
     return {
@@ -46,8 +47,18 @@ function configureWebPush(): { ok: boolean; error?: string } {
     };
   }
 
-  setVapidDetails(subject, publicKey, privateKey);
-  return { ok: true };
+  try {
+    setVapidDetails(subject, publicKey, privateKey);
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Invalid VAPID configuration: ${err.message}`
+          : 'Invalid VAPID configuration.',
+    };
+  }
 }
 
 export async function sendWebPushToSubscription(params: {
@@ -472,6 +483,22 @@ async function runSupabaseDispatcher(
       continue;
     }
 
+    // Prevent duplicate delivery via idempotency log check
+    const { data: existingSent } = await admin
+      .from('notification_logs')
+      .select('id')
+      .eq('idempotency_key', sch.idempotency_key)
+      .eq('delivery_status', 'Sent')
+      .limit(1);
+
+    if (existingSent && existingSent.length > 0) {
+      await admin
+        .from('reminder_schedules')
+        .update({ status: 'Sent', sent_at: nowIso, last_error: null })
+        .eq('id', sch.id);
+      continue;
+    }
+
     const recovery = evaluateMissedRecovery({
       scheduledAtUtc: sch.scheduled_at_utc,
       now,
@@ -487,7 +514,35 @@ async function runSupabaseDispatcher(
           last_error: 'Missed reminder exceeded recovery window.',
         })
         .eq('id', sch.id);
+      await admin.from('notification_logs').insert({
+        owner_id: sch.owner_id,
+        reminder_id: reminder.id,
+        schedule_id: sch.id,
+        delivery_identifier: sch.delivery_identifier,
+        idempotency_key: sch.idempotency_key,
+        title: reminder.title,
+        message: 'Missed reminder exceeded recovery window.',
+        scheduled_time_utc: sch.scheduled_at_utc,
+        delivery_status: 'Expired',
+        provider_accepted: false,
+        error_info: 'Missed reminder exceeded recovery window.',
+        retry_attempt: sch.retry_count,
+      });
       summary.expiredCount += 1;
+      continue;
+    }
+
+    if (recovery === 'reschedule' && reminder.repeat_type !== 'none') {
+      await admin
+        .from('reminder_schedules')
+        .update({
+          status: 'Expired',
+          last_error: 'Rescheduled to next occurrence by recovery policy.',
+        })
+        .eq('id', sch.id);
+      summary.expiredCount += 1;
+      const created = await createNextSupabaseRecurringReminder(admin, reminder);
+      if (created) summary.recurringGeneratedCount += 1;
       continue;
     }
 
@@ -609,6 +664,11 @@ async function runSupabaseDispatcher(
         reminderTitle: reminder.title,
         status: 'Sent',
       });
+
+      if (sch.offset_minutes === 0 && reminder.repeat_type !== 'none') {
+        const nextRem = await createNextSupabaseRecurringReminder(admin, reminder);
+        if (nextRem) summary.recurringGeneratedCount += 1;
+      }
     } else {
       await admin
         .from('reminder_schedules')

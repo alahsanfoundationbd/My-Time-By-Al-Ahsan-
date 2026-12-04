@@ -209,3 +209,62 @@ export interface SystemCapabilities {
   cronConfigured: boolean;
   storageMode: 'supabase' | 'local';
 }
+
+export type OverviewTargetTab =
+  | 'dashboard'
+  | 'reminders'
+  | 'prayer'
+  | 'calendar'
+  | 'notifications'
+  | 'settings'
+  | 'admin';
+
+export interface OverviewSlide {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string;
+  image_url: string | null;
+  cta_label: string;
+  cta_tab: OverviewTargetTab;
+  is_enabled: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OverviewSettings {
+  id: string;
+  owner_id: string;
+  rotation_interval_seconds: number;
+  auto_play: boolean;
+  show_metrics_overlay: boolean;
+  initialized?: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface OverviewPayload {
+  publishedSlides: OverviewSlide[];
+  allSlides: OverviewSlide[];
+  settings: OverviewSettings;
+  canManage: boolean;
+}
+
+export interface NotificationDiagnostics {
+  storageMode: 'supabase' | 'local';
+  vapidConfigured: boolean;
+  cronConfigured: boolean;
+  activeSubscriptionsCount: number;
+  pendingSchedulesCount: number;
+  processingSchedulesCount: number;
+  failedSchedulesCount: number;
+  sentLast24hCount: number;
+  recentFailures: Array<{
+    id: string;
+    title: string;
+    error_info: string | null;
+    created_at: string;
+  }>;
+}
+

@@ -1,8 +1,17 @@
 import React, { useMemo, useState } from 'react';
-import { Bell, Play, RefreshCw, Send, Trash2 } from 'lucide-react';
+import {
+  Activity,
+  Bell,
+  Clock,
+  Play,
+  RefreshCw,
+  Send,
+  Trash2,
+} from 'lucide-react';
 import type {
   DeliveryStatus,
   LanguageCode,
+  NotificationDiagnostics,
   NotificationLog,
   NotificationSubscription,
   ReminderSchedule,
@@ -15,7 +24,11 @@ interface NotificationCenterViewProps {
   schedules: ReminderSchedule[];
   subscriptions: NotificationSubscription[];
   capabilities: SystemCapabilities;
+  diagnostics: NotificationDiagnostics | null;
   language: LanguageCode;
+  pushSupported: boolean;
+  pushSwReady: boolean;
+  pushKeyMatches: boolean;
   pushPermission: NotificationPermission | 'unsupported';
   pushSubEndpoint: string | null;
   pushBusy: boolean;
@@ -23,6 +36,7 @@ interface NotificationCenterViewProps {
   onEnablePush: () => void;
   onUnsubscribePush: () => void;
   onSendTestPush: () => Promise<{ ok: boolean; error?: string }>;
+  onScheduleTestReminder: () => Promise<{ ok: boolean; message?: string; error?: string }>;
   onDispatchNow: () => Promise<void>;
   onRetrySchedule: (scheduleId: string) => Promise<void>;
   onClearHistory: () => Promise<void>;
@@ -43,7 +57,11 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
   schedules,
   subscriptions,
   capabilities,
+  diagnostics,
   language,
+  pushSupported,
+  pushSwReady,
+  pushKeyMatches,
   pushPermission,
   pushSubEndpoint,
   pushBusy,
@@ -51,11 +69,13 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
   onEnablePush,
   onUnsubscribePush,
   onSendTestPush,
+  onScheduleTestReminder,
   onDispatchNow,
   onRetrySchedule,
   onClearHistory,
 }) => {
   const t = TRANSLATIONS[language];
+  const bn = language === 'bn';
   const [filter, setFilter] = useState<'All' | DeliveryStatus>('All');
   const [actionStatus, setActionStatus] = useState<string | null>(null);
   const [runningAction, setRunningAction] = useState(false);
@@ -97,7 +117,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
       const res = await onSendTestPush();
       setActionStatus(
         res.ok
-          ? language === 'bn'
+          ? bn
             ? 'টেস্ট পুশ নোটিফিকেশন সফলভাবে Push Provider-এ পাঠানো হয়েছে।'
             : 'Test push accepted by Web Push provider.'
           : res.error || 'Test push failed.'
@@ -109,13 +129,33 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
     }
   };
 
+  const handleScheduleTest = async () => {
+    setRunningAction(true);
+    setActionStatus(null);
+    try {
+      const res = await onScheduleTestReminder();
+      setActionStatus(
+        res.ok
+          ? res.message ||
+              (bn
+                ? '১০ সেকেন্ডের টেস্ট রিমাইন্ডার শিডিউল করা হয়েছে। এরপর "Run Scheduler Now" বা ক্রনের মাধ্যমে এটি ডেলিভারি হবে।'
+                : 'Scheduled a +10s test reminder slot. Wait 10s and click Run Scheduler Now (or wait for cron) to test delivery.')
+          : res.error || 'Failed to schedule test reminder.'
+      );
+    } catch (err) {
+      setActionStatus(err instanceof Error ? err.message : 'Failed to schedule test.');
+    } finally {
+      setRunningAction(false);
+    }
+  };
+
   const handleDispatch = async () => {
     setRunningAction(true);
     setActionStatus(null);
     try {
       await onDispatchNow();
       setActionStatus(
-        language === 'bn'
+        bn
           ? 'সার্ভার সিডিউলার চালানো সম্পন্ন হয়েছে।'
           : 'Server notification dispatcher run completed.'
       );
@@ -126,9 +166,75 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
     }
   };
 
+  const activeSubs = subscriptions.filter((s) => s.is_active);
+
   return (
     <div className="space-y-6">
-      {/* Web Push Device & Server Status */}
+      {/* Notification Pipeline Diagnostics */}
+      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <span>
+              {bn ? 'নোটিফিকেশন পাইপলাইন ডায়াগনস্টিকস' : 'Notification Pipeline Diagnostics'}
+            </span>
+          </h2>
+          <span className="text-xs font-mono text-[#4A90E2]">
+            {capabilities.storageMode.toUpperCase()} MODE
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs font-mono">
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">Browser Push</div>
+            <div className="font-bold text-[#4A90E2] mt-1">
+              {pushSupported ? 'Supported' : 'Unsupported'}
+            </div>
+          </div>
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">Permission</div>
+            <div className="font-bold text-[#4A90E2] mt-1">{pushPermission}</div>
+          </div>
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">Service Worker</div>
+            <div className="font-bold text-[#4A90E2] mt-1">
+              {pushSwReady ? 'Active' : 'Not Active'}
+            </div>
+          </div>
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">VAPID Keys</div>
+            <div className="font-bold text-[#4A90E2] mt-1">
+              {capabilities.vapidConfigured
+                ? pushKeyMatches
+                  ? 'Configured'
+                  : 'Key Rotated'
+                : 'Missing'}
+            </div>
+          </div>
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">Active Devices</div>
+            <div className="font-bold text-[#4A90E2] mt-1 tabular-nums">
+              {diagnostics?.activeSubscriptionsCount ?? activeSubs.length}
+            </div>
+          </div>
+          <div className="border border-[#4A90E2] rounded-xl p-3">
+            <div className="text-[#000000]">Cron Auth</div>
+            <div className="font-bold text-[#4A90E2] mt-1">
+              {capabilities.cronConfigured ? 'Configured' : 'Missing'}
+            </div>
+          </div>
+        </div>
+
+        {!pushKeyMatches && (
+          <div className="p-3 rounded-xl border-2 border-[#000000] text-xs font-semibold text-[#000000]">
+            {bn
+              ? 'সার্ভারের VAPID Key পরিবর্তিত হয়েছে। নিচের "নোটিফিকেশন চালু করুন" বাটনে ক্লিক করে ব্রাউজার সাবস্ক্রিপশন রিফ্রেশ করুন।'
+              : 'Server VAPID public key differs from this browser subscription. Click Enable Notifications below to re-subscribe cleanly.'}
+          </div>
+        )}
+      </section>
+
+      {/* Web Push Device & Action Controls */}
       <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -137,9 +243,9 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
               <span>{t.notificationStatus}</span>
             </h2>
             <p className="text-xs text-[#000000] font-mono mt-1">
-              Permission: {pushPermission} · VAPID:{' '}
-              {capabilities.vapidConfigured ? 'Configured' : 'Not Configured'} ·
-              Subscriptions: {subscriptions.filter((s) => s.is_active).length}
+              Pending Slots: {diagnostics?.pendingSchedulesCount ?? schedules.filter((s) => s.status === 'Pending').length} ·
+              Sent (24h): {diagnostics?.sentLast24hCount ?? 0} ·
+              Failed: {diagnostics?.failedSchedulesCount ?? 0}
             </p>
           </div>
 
@@ -174,6 +280,15 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
             <button
               type="button"
               disabled={runningAction}
+              onClick={handleScheduleTest}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+            >
+              <Clock className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+              <span>{bn ? '১০ সেকেন্ডের টেস্ট শিডিউল' : 'Schedule +10s Test'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={runningAction}
               onClick={handleDispatch}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
             >
@@ -191,18 +306,46 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
         {(pushError || actionStatus) && (
           <div
             role="status"
-            className="p-3 rounded-xl border border-[#4A90E2] text-xs font-medium text-[#000000]"
+            className="p-3 rounded-xl border-2 border-[#4A90E2] text-xs font-medium text-[#000000]"
           >
             {pushError || actionStatus}
           </div>
         )}
 
         <div className="text-xs text-[#000000] pt-2 border-t border-[#4A90E2]">
-          {language === 'bn'
-            ? 'নোট: Web Push নোটিফিকেশনের সাউন্ড ব্রাউজার ও অ্যান্ড্রয়েড/iOS সিস্টেম নীতির ওপর নির্ভরশীল; ব্যাকগ্রাউন্ডে কাস্টম অডিও প্লেব্যাক সব ডিভাইসে অনুমোদিত নয় এবং সিস্টেম ডিফল্ট ব্যবহৃত হতে পারে।'
-            : 'Note: Notification sound playback in closed-browser Web Push is governed by OS and browser policies; custom audio playback is not guaranteed across all mobile browsers.'}
+          {bn
+            ? 'নোট: Web Push নোটিফিকেশনের সাউন্ড ব্রাউজার ও অ্যান্ড্রয়েড/iOS সিস্টেম নীতির ওপর নির্ভরশীল; ব্যাকগ্রাউন্ড ডেলিভারির জন্য সিঙ্গেল Supabase pg_cron সিডিউলার (/api/cron/dispatch) ব্যবহৃত হয়।'
+            : 'Note: Closed-browser Web Push delivery uses the single pg_cron -> /api/cron/dispatch pipeline and OS notification sound policies.'}
         </div>
       </section>
+
+      {/* Registered Devices List */}
+      {subscriptions.length > 0 && (
+        <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+          <h3 className="text-sm font-bold text-[#000000]">
+            {bn ? 'নিবন্ধিত ডিভাইসসমূহ' : 'Registered Push Devices'} ({subscriptions.length})
+          </h3>
+          <div className="divide-y divide-[#4A90E2]">
+            {subscriptions.map((sub) => (
+              <div
+                key={sub.id}
+                className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-[#000000]">{sub.device_label}</div>
+                  <div className="text-[#000000] truncate max-w-md">{sub.endpoint}</div>
+                  {sub.failure_reason && (
+                    <div className="text-[#000000]">Last failure: {sub.failure_reason}</div>
+                  )}
+                </div>
+                <span className="font-bold text-[#4A90E2]">
+                  {sub.is_active ? 'Active' : 'Expired/Inactive'}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Logs & Delivery Filter */}
       <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
@@ -236,7 +379,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
 
         {combinedItems.length === 0 ? (
           <p className="text-sm text-[#000000] py-6 text-center">
-            {language === 'bn'
+            {bn
               ? 'এই ফিল্টারে কোনো নোটিফিকেশন নেই।'
               : 'No notification entries for this filter.'}
           </p>

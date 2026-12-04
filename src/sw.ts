@@ -34,9 +34,13 @@ self.addEventListener('push', (event: PushEvent) => {
 
   if (event.data) {
     try {
-      payload = { ...payload, ...event.data.json() };
+      const parsed = event.data.json() as PushPayload;
+      if (parsed && typeof parsed === 'object') {
+        payload = { ...payload, ...parsed };
+      }
     } catch {
-      payload.body = event.data.text();
+      const text = event.data.text();
+      if (text) payload.body = text;
     }
   }
 
@@ -66,7 +70,23 @@ self.addEventListener('push', (event: PushEvent) => {
       : [{ action: 'open', title: 'Open MyTime' }],
   };
 
-  event.waitUntil(self.registration.showNotification(title, options));
+  const notifyClients = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((clientList) => {
+      for (const client of clientList) {
+        client.postMessage({
+          type: 'MYTIME_PUSH_RECEIVED',
+          title,
+          reminderId: payload.reminderId || null,
+          scheduleId: payload.scheduleId || null,
+        });
+      }
+    })
+    .catch(() => {});
+
+  event.waitUntil(
+    Promise.all([self.registration.showNotification(title, options), notifyClients])
+  );
 });
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {

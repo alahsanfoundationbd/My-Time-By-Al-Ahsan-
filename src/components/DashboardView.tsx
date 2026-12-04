@@ -1,5 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
+  AlertCircle,
+  BarChart3,
   Bell,
   BellRing,
   Calendar,
@@ -10,9 +13,13 @@ import {
 } from 'lucide-react';
 import type {
   AppSettings,
+  Habit,
+  HabitLog,
   LanguageCode,
   NotificationLog,
   NotificationSubscription,
+  OverviewSettings,
+  OverviewSlide,
   PrayerName,
   PrayerSettings,
   PrayerTimeLog,
@@ -24,17 +31,26 @@ import {
   formatPrayerLabel,
   formatPriorityLabel,
 } from '../i18n/translations';
-import { getTodayDateInTimezone } from '../utils/timezone';
+import {
+  addDaysToDateString,
+  getTodayDateInTimezone,
+} from '../utils/timezone';
 import type { ActiveTab } from './Layout';
+import { OverviewSlider } from './OverviewSlider';
 
 interface DashboardViewProps {
   reminders: Reminder[];
   prayerSettings: PrayerSettings | null;
   prayerLogs: PrayerTimeLog[];
+  habits: Habit[];
+  habitLogs: HabitLog[];
   notificationLogs: NotificationLog[];
   subscriptions: NotificationSubscription[];
   appSettings: AppSettings | null;
   capabilities: SystemCapabilities;
+  overviewSlides: OverviewSlide[];
+  overviewSettings: OverviewSettings;
+  canManageOverview: boolean;
   language: LanguageCode;
   pushPermission: NotificationPermission | 'unsupported';
   pushSubEndpoint: string | null;
@@ -55,10 +71,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   reminders,
   prayerSettings,
   prayerLogs,
+  habits,
+  habitLogs,
   notificationLogs,
   subscriptions,
   appSettings,
   capabilities,
+  overviewSlides,
+  overviewSettings,
+  canManageOverview,
   language,
   pushPermission,
   pushSubEndpoint,
@@ -71,6 +92,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onEditReminder,
 }) => {
   const t = TRANSLATIONS[language];
+  const bn = language === 'bn';
   const tz = appSettings?.timezone || 'Asia/Dhaka';
   const [now, setNow] = useState(() => new Date());
   const [quickTitle, setQuickTitle] = useState('');
@@ -78,6 +100,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [quickTime, setQuickTime] = useState('18:00');
   const [adding, setAdding] = useState(false);
   const [quickErr, setQuickErr] = useState<string | null>(null);
+  const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
 
   useEffect(() => {
     const id = window.setInterval(() => setNow(new Date()), 1000);
@@ -85,8 +108,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }, []);
 
   const todayStr = getTodayDateInTimezone(tz, now);
+  const nowIso = now.toISOString();
+
   const formattedClock = new Intl.DateTimeFormat(
-    language === 'bn' ? 'bn-BD' : 'en-US',
+    bn ? 'bn-BD' : 'en-US',
     {
       timeZone: tz,
       hour: '2-digit',
@@ -97,7 +122,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ).format(now);
 
   const formattedDate = new Intl.DateTimeFormat(
-    language === 'bn' ? 'bn-BD' : 'en-US',
+    bn ? 'bn-BD' : 'en-US',
     {
       timeZone: tz,
       weekday: 'long',
@@ -107,15 +132,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     }
   ).format(now);
 
+  // Core Reminder Metrics
+  const totalReminders = reminders.length;
   const todayReminders = reminders.filter((r) => r.due_date === todayStr);
   const activePending = reminders.filter(
     (r) => r.status === 'pending' || r.status === 'snoozed'
   );
-  const upcomingReminders = activePending
-    .filter((r) => r.due_date >= todayStr)
-    .slice(0, 6);
+  const overdueReminders = activePending.filter((r) => r.due_at_utc < nowIso);
+  const upcomingReminders = activePending.filter(
+    (r) => r.due_at_utc >= nowIso
+  );
   const completedReminders = reminders.filter((r) => r.status === 'completed');
-  const nextReminder = upcomingReminders[0] || null;
+  const nextReminder = upcomingReminders[0] || activePending[0] || null;
 
   const todayTotal = todayReminders.length;
   const todayCompleted = todayReminders.filter(
@@ -123,6 +151,164 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   ).length;
   const progressPct =
     todayTotal > 0 ? Math.round((todayCompleted / todayTotal) * 100) : 0;
+
+  const overallCompletionRate =
+    totalReminders > 0
+      ? Math.round((completedReminders.length / totalReminders) * 100)
+      : 0;
+
+  // Important Reminders (Overdue or High Priority pending/snoozed)
+  const importantReminders = useMemo(() => {
+    return activePending
+      .filter((r) => r.priority === 'high' || r.due_at_utc < nowIso)
+      .sort((a, b) => {
+        const aOver = a.due_at_utc < nowIso ? 0 : 1;
+        const bOver = b.due_at_utc < nowIso ? 0 : 1;
+        if (aOver !== bOver) return aOver - bOver;
+        return a.due_at_utc.localeCompare(b.due_at_utc);
+      })
+      .slice(0, 5);
+  }, [activePending, nowIso]);
+
+  // Daily / Weekly / Monthly Statistics & Productivity Analytics
+  const periodStats = useMemo(() => {
+    const daysBack = statsPeriod === 'daily' ? 0 : statsPeriod === 'weekly' ? 6 : 29;
+    const startDate = addDaysToDateString(todayStr, -daysBack);
+    const inPeriod = reminders.filter(
+      (r) => r.due_date >= startDate && r.due_date <= todayStr
+    );
+    const periodCompleted = inPeriod.filter((r) => r.status === 'completed').length;
+    const periodPending = inPeriod.filter(
+      (r) => r.status === 'pending' || r.status === 'snoozed'
+    ).length;
+    const periodRate =
+      inPeriod.length > 0 ? Math.round((periodCompleted / inPeriod.length) * 100) : 0;
+
+    const periodPrayers = prayerLogs.filter(
+      (p) => p.prayer_date >= startDate && p.prayer_date <= todayStr
+    );
+    const prayersDone = periodPrayers.filter((p) => p.completed).length;
+    const prayerRate =
+      periodPrayers.length > 0
+        ? Math.round((prayersDone / periodPrayers.length) * 100)
+        : 0;
+
+    const activeHabits = habits.filter((h) => h.is_active).length;
+    const periodHabitLogs = habitLogs.filter(
+      (hl) => hl.log_date >= startDate && hl.log_date <= todayStr && hl.completed
+    ).length;
+    const expectedHabits = activeHabits * (daysBack + 1);
+    const habitRate =
+      expectedHabits > 0
+        ? Math.min(100, Math.round((periodHabitLogs / expectedHabits) * 100))
+        : 0;
+
+    return {
+      total: inPeriod.length,
+      completed: periodCompleted,
+      pending: periodPending,
+      completionRate: periodRate,
+      prayerRate,
+      habitRate,
+      prayersDone,
+      periodHabitLogs,
+    };
+  }, [statsPeriod, todayStr, reminders, prayerLogs, habits, habitLogs]);
+
+  // 7-day activity chart data (last 7 days ending today)
+  const sevenDaySeries = useMemo(() => {
+    return Array.from({ length: 7 }).map((_, i) => {
+      const dateStr = addDaysToDateString(todayStr, i - 6);
+      const dayTotal = reminders.filter((r) => r.due_date === dateStr).length;
+      const dayDone = reminders.filter(
+        (r) => r.due_date === dateStr && r.status === 'completed'
+      ).length;
+      return {
+        date: dateStr,
+        label: dateStr.slice(8, 10),
+        total: dayTotal,
+        completed: dayDone,
+      };
+    });
+  }, [todayStr, reminders]);
+
+  const maxChartValue = Math.max(
+    1,
+    ...sevenDaySeries.map((d) => Math.max(d.total, d.completed))
+  );
+
+  // Category distribution for Analytics
+  const categoryStats = useMemo(() => {
+    const map = new Map<string, { total: number; completed: number }>();
+    for (const r of reminders) {
+      const key = r.category_name || 'General';
+      const entry = map.get(key) || { total: 0, completed: 0 };
+      entry.total += 1;
+      if (r.status === 'completed') entry.completed += 1;
+      map.set(key, entry);
+    }
+    return Array.from(map.entries())
+      .map(([name, counts]) => ({ name, ...counts }))
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 4);
+  }, [reminders]);
+
+  // Recent Activity Feed (merges completions, creations, prayers, notifications)
+  const recentActivity = useMemo(() => {
+    const items: Array<{
+      id: string;
+      kind: string;
+      title: string;
+      meta: string;
+      ts: string;
+    }> = [];
+
+    for (const r of reminders) {
+      if (r.completed_at) {
+        items.push({
+          id: `comp-${r.id}`,
+          kind: bn ? 'সম্পন্ন' : 'Completed',
+          title: r.title,
+          meta: `${r.category_name} · ${r.due_date}`,
+          ts: r.completed_at,
+        });
+      } else {
+        items.push({
+          id: `cre-${r.id}`,
+          kind: bn ? 'নির্ধারিত' : 'Scheduled',
+          title: r.title,
+          meta: `${r.due_date} ${r.due_time} · ${r.category_name}`,
+          ts: r.updated_at || r.created_at,
+        });
+      }
+    }
+
+    for (const pl of prayerLogs) {
+      if (pl.completed && pl.completed_at) {
+        items.push({
+          id: `pr-${pl.id}`,
+          kind: bn ? 'নামাজ' : 'Prayer',
+          title: `${formatPrayerLabel(pl.prayer_name, language)}`,
+          meta: `${pl.prayer_date} · ${pl.azan_time.slice(0, 5)}`,
+          ts: pl.completed_at,
+        });
+      }
+    }
+
+    for (const nl of notificationLogs.slice(0, 10)) {
+      items.push({
+        id: `nl-${nl.id}`,
+        kind: nl.delivery_status,
+        title: nl.title,
+        meta: nl.message,
+        ts: nl.created_at,
+      });
+    }
+
+    return items
+      .sort((a, b) => b.ts.localeCompare(a.ts))
+      .slice(0, 6);
+  }, [reminders, prayerLogs, notificationLogs, bn, language]);
 
   const activeSubsCount = subscriptions.filter((s) => s.is_active).length;
   const pushReady =
@@ -176,7 +362,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Top Hero Row: Current Date/Time + Next Reminder + Daily Progress */}
+      {/* Dynamic Admin-Controlled Overview Slider */}
+      <OverviewSlider
+        slides={overviewSlides}
+        settings={overviewSettings}
+        language={language}
+        canManage={canManageOverview}
+        metricsSummary={{
+          totalReminders,
+          todayReminders: todayTotal,
+          completionRatePct: overallCompletionRate,
+        }}
+        onNavigate={(tab) => onNavigate(tab as ActiveTab)}
+      />
+
+      {/* Live Clock + Next Reminder + Daily Progress */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -198,10 +398,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 {t.notificationStatus}
               </span>
               <div className="mt-1 flex items-center sm:justify-end gap-2">
-                <Bell
-                  className="w-4 h-4 text-[#4A90E2]"
-                  aria-hidden="true"
-                />
+                <Bell className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
                 <span className="text-sm font-semibold text-[#000000]">
                   {pushReady
                     ? t.permissionGranted
@@ -214,7 +411,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="pt-4 border-t border-[#4A90E2] flex flex-wrap items-center justify-between gap-4">
-            <div>
+            <div className="min-w-0 flex-1">
               <div className="text-xs font-semibold text-[#4A90E2]">
                 {t.nextReminder}
               </div>
@@ -223,7 +420,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onEditReminder(nextReminder)}
-                    className="text-left text-base font-bold text-[#000000] hover:underline cursor-pointer"
+                    className="text-left text-base font-bold text-[#000000] hover:underline cursor-pointer truncate block max-w-full"
                   >
                     {nextReminder.title}
                   </button>
@@ -251,20 +448,23 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        {/* Daily Progress Card */}
+        {/* Daily Progress Ring Card */}
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 flex items-center justify-between gap-4">
           <div>
             <h2 className="text-base font-bold text-[#000000]">
               {t.dailyProgress}
             </h2>
-            <p className="text-xs text-[#000000] mt-1">
+            <p className="text-xs text-[#000000] mt-1 font-mono tabular-nums">
               {todayCompleted} / {todayTotal}{' '}
-              {language === 'bn' ? 'আজকে সম্পন্ন' : 'completed today'}
+              {bn ? 'আজকে সম্পন্ন' : 'completed today'}
+            </p>
+            <p className="text-xs text-[#4A90E2] mt-1 font-mono tabular-nums">
+              {overallCompletionRate}% {bn ? 'সামগ্রিক হার' : 'overall rate'}
             </p>
             <button
               type="button"
               onClick={() => onNavigate('reminders')}
-              className="mt-4 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
+              className="mt-3 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
             >
               {t.navReminders}
             </button>
@@ -319,13 +519,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <p className="text-xs text-[#000000] mt-1">
                 {pushPermission === 'denied'
                   ? t.permissionDeniedHelp
-                  : language === 'bn'
+                  : bn
                   ? 'ব্রাউজার বন্ধ থাকলেও নির্ধারিত সময়ে পুশ নোটিফিকেশন পেতে অনুমতি সক্রিয় করুন।'
                   : 'Enable Web Push so background reminders reach your device even when the browser is closed.'}
               </p>
               {!capabilities.vapidConfigured && (
                 <p className="text-xs font-medium text-[#4A90E2] mt-1">
-                  {language === 'bn'
+                  {bn
                     ? 'সার্ভারে VAPID Key কনফিগার বাকি রয়েছে (.env / Vercel Secrets)।'
                     : 'Server VAPID keys are not configured yet in environment variables.'}
                 </p>
@@ -349,30 +549,233 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
       )}
 
-      {/* 4 Key Counters */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* 6 Comprehensive Metric Counters */}
+      <section
+        aria-label="Key Metrics"
+        className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
+      >
+        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
+          <div className="text-xs font-medium text-[#000000]">{t.totalReminders}</div>
+          <div
+            data-testid="metric-total-reminders"
+            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+          >
+            {totalReminders}
+          </div>
+        </div>
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
           <div className="text-xs font-medium text-[#000000]">{t.todayReminders}</div>
-          <div className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
-            {todayReminders.length}
+          <div
+            data-testid="metric-today-reminders"
+            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+          >
+            {todayTotal}
           </div>
         </div>
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
           <div className="text-xs font-medium text-[#000000]">{t.upcomingReminders}</div>
-          <div className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+          <div
+            data-testid="metric-upcoming-reminders"
+            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+          >
             {upcomingReminders.length}
           </div>
         </div>
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
           <div className="text-xs font-medium text-[#000000]">{t.completedTasks}</div>
-          <div className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+          <div
+            data-testid="metric-completed-tasks"
+            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+          >
             {completedReminders.length}
           </div>
         </div>
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
           <div className="text-xs font-medium text-[#000000]">{t.pendingTasks}</div>
-          <div className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+          <div
+            data-testid="metric-pending-tasks"
+            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+          >
             {activePending.length}
+          </div>
+        </div>
+        <div
+          className={`rounded-2xl bg-[#FFFFFF] p-4 ${
+            overdueReminders.length > 0
+              ? 'border-2 border-[#000000]'
+              : 'border border-[#4A90E2]'
+          }`}
+        >
+          <div className="text-xs font-medium text-[#000000]">{t.overdueTasks}</div>
+          <div
+            data-testid="metric-overdue-tasks"
+            className="text-2xl font-bold font-mono text-[#000000] mt-1 tabular-nums"
+          >
+            {overdueReminders.length}
+          </div>
+        </div>
+      </section>
+
+      {/* Productivity Analytics & Daily/Weekly/Monthly Statistics */}
+      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+            <span>{t.productivityAnalytics}</span>
+          </h2>
+
+          <div className="flex items-center p-1 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+            {(['daily', 'weekly', 'monthly'] as const).map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => setStatsPeriod(p)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                  statsPeriod === p
+                    ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] text-[#000000]'
+                }`}
+              >
+                {p === 'daily'
+                  ? t.dailyView
+                  : p === 'weekly'
+                  ? t.weeklyView
+                  : t.monthlyView}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Summary Rates */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="border border-[#4A90E2] rounded-xl p-3.5">
+            <div className="text-xs text-[#000000]">
+              {bn ? 'কাজ সম্পন্নের হার' : 'Task Completion Rate'}
+            </div>
+            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+              {periodStats.completionRate}%
+            </div>
+            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+              {periodStats.completed} / {periodStats.total} {bn ? 'টি' : 'tasks'}
+            </div>
+          </div>
+
+          <div className="border border-[#4A90E2] rounded-xl p-3.5">
+            <div className="text-xs text-[#000000]">
+              {bn ? 'নামাজের ধারাবাহিকতা' : 'Prayer Consistency'}
+            </div>
+            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+              {periodStats.prayerRate}%
+            </div>
+            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+              {periodStats.prayersDone} {bn ? 'ওয়াক্ত আদায়' : 'prayers logged'}
+            </div>
+          </div>
+
+          <div className="border border-[#4A90E2] rounded-xl p-3.5">
+            <div className="text-xs text-[#000000]">
+              {bn ? 'অভ্যাস ও রুটিন' : 'Habit Adherence'}
+            </div>
+            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+              {periodStats.habitRate}%
+            </div>
+            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+              {periodStats.periodHabitLogs} {bn ? 'টি চেক-ইন' : 'check-ins'}
+            </div>
+          </div>
+
+          <div className="border border-[#4A90E2] rounded-xl p-3.5">
+            <div className="text-xs text-[#000000]">
+              {bn ? 'বাকি / চলমান কাজ' : 'Active in Period'}
+            </div>
+            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+              {periodStats.pending}
+            </div>
+            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+              {overdueReminders.length} {bn ? 'টি মেয়াদোত্তীর্ণ' : 'overdue total'}
+            </div>
+          </div>
+        </div>
+
+        {/* 7-Day Activity Bar Chart + Category Breakdown */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-[#4A90E2]/30">
+          <div className="lg:col-span-7 space-y-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-[#000000]">
+                {bn ? 'গত ৭ দিনের কাজের পরিসংখ্যান' : 'Last 7 Days Activity'}
+              </span>
+              <span className="font-mono text-[#4A90E2]">
+                {bn ? 'মোট বনাম সম্পন্ন' : 'Total vs Completed'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-7 gap-2 items-end h-32 pt-4">
+              {sevenDaySeries.map((day) => {
+                const totalHeight = Math.round((day.total / maxChartValue) * 100);
+                const doneHeight = Math.round((day.completed / maxChartValue) * 100);
+                return (
+                  <div
+                    key={day.date}
+                    className="flex flex-col items-center justify-end h-full gap-1"
+                  >
+                    <div className="text-[10px] font-mono text-[#000000] tabular-nums">
+                      {day.completed}/{day.total}
+                    </div>
+                    <div className="w-full max-w-[32px] h-20 flex items-end justify-center gap-0.5 border-b border-[#4A90E2]">
+                      <div
+                        style={{ height: `${Math.max(4, totalHeight)}%` }}
+                        className="w-2.5 bg-[#4A90E2]/30 rounded-t"
+                        title={`Total: ${day.total}`}
+                      />
+                      <div
+                        style={{ height: `${day.completed > 0 ? Math.max(8, doneHeight) : 0}%` }}
+                        className="w-2.5 bg-[#4A90E2] rounded-t"
+                        title={`Completed: ${day.completed}`}
+                      />
+                    </div>
+                    <div className="text-[11px] font-mono text-[#000000] tabular-nums">
+                      {day.label}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 space-y-2.5">
+            <div className="text-xs font-bold text-[#000000]">
+              {bn ? 'ক্যাটাগরি অনুযায়ী অগ্রগতি' : 'Category Breakdown'}
+            </div>
+            {categoryStats.length === 0 ? (
+              <p className="text-xs text-[#000000]">
+                {bn ? 'কোনো ডেটা নেই।' : 'No reminder categories yet.'}
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {categoryStats.map((cat) => {
+                  const pct =
+                    cat.total > 0 ? Math.round((cat.completed / cat.total) * 100) : 0;
+                  return (
+                    <div key={cat.name} className="space-y-1">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-[#000000] truncate">
+                          {cat.name}
+                        </span>
+                        <span className="font-mono text-[#000000] tabular-nums">
+                          {cat.completed}/{cat.total} ({pct}%)
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[#4A90E2]/20 overflow-hidden">
+                        <div
+                          style={{ width: `${pct}%` }}
+                          className="h-full bg-[#4A90E2] rounded-full"
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -395,7 +798,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="text"
             required
             aria-label={t.title}
-            placeholder={language === 'bn' ? 'রিমাইন্ডার লিখুন...' : 'Enter reminder title...'}
+            placeholder={bn ? 'রিমাইন্ডার লিখুন...' : 'Enter reminder title...'}
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
             className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
@@ -429,7 +832,111 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </form>
       </section>
 
-      {/* Main Two-Column Section: Today's & Upcoming Reminders + Today's Prayer Times */}
+      {/* Important Reminders + Recent Activity */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+              <span>{t.importantReminders}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('reminders')}
+              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+            >
+              {t.all}
+            </button>
+          </div>
+
+          {importantReminders.length === 0 ? (
+            <p className="text-sm text-[#000000] py-4 text-center">
+              {bn
+                ? 'কোনো জরুরি বা মেয়াদোত্তীর্ণ রিমাইন্ডার নেই।'
+                : 'No overdue or high-priority reminders right now.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#4A90E2]">
+              {importantReminders.map((rem) => {
+                const isOverdue = rem.due_at_utc < nowIso;
+                return (
+                  <li
+                    key={rem.id}
+                    className="py-3 flex items-center justify-between gap-3"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onEditReminder(rem)}
+                      className="text-left min-w-0 flex-1 cursor-pointer"
+                    >
+                      <div className="text-sm font-semibold text-[#000000] truncate">
+                        {rem.title}
+                      </div>
+                      <div className="text-xs text-[#000000] font-mono mt-0.5">
+                        {rem.due_date} · {rem.due_time} ·{' '}
+                        <span className="font-bold text-[#4A90E2]">
+                          {isOverdue
+                            ? bn
+                              ? 'মেয়াদোত্তীর্ণ'
+                              : 'Overdue'
+                            : formatPriorityLabel(rem.priority, language)}
+                        </span>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onCompleteReminder(rem.id)}
+                      className="px-3 py-1.5 rounded-lg bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer shrink-0"
+                    >
+                      {t.complete}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+              <span>{t.recentActivity}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('notifications')}
+              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+            >
+              {t.navNotifications}
+            </button>
+          </div>
+
+          {recentActivity.length === 0 ? (
+            <p className="text-sm text-[#000000] py-4 text-center">
+              {bn ? 'কোনো সাম্প্রতিক কার্যক্রম নেই।' : 'No recent activity recorded yet.'}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#4A90E2]">
+              {recentActivity.map((act) => (
+                <li key={act.id} className="py-2.5 flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-[#000000] truncate">
+                      {act.title}
+                    </div>
+                    <div className="text-xs text-[#000000] truncate">{act.meta}</div>
+                  </div>
+                  <span className="text-xs font-mono font-semibold text-[#4A90E2] shrink-0">
+                    {act.kind}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+
+      {/* Upcoming Reminders + Today's Prayer Times */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
           <div className="flex items-center justify-between">
@@ -452,7 +959,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </p>
           ) : (
             <ul className="divide-y divide-[#4A90E2]">
-              {upcomingReminders.map((rem) => (
+              {upcomingReminders.slice(0, 5).map((rem) => (
                 <li
                   key={rem.id}
                   className="py-3 flex items-center justify-between gap-3"
@@ -561,8 +1068,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       : 'bg-[#FFFFFF] text-[#000000]'
                   }`}
                 >
-                  <div className="font-mono font-bold">{dayNum}</div>
-                  <div className="text-[10px] font-mono mt-1">{count}</div>
+                  <div className="font-mono font-bold tabular-nums">{dayNum}</div>
+                  <div className="text-[10px] font-mono mt-1 tabular-nums">{count}</div>
                 </button>
               );
             })}
@@ -586,7 +1093,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
           {notificationLogs.length === 0 ? (
             <p className="text-sm text-[#000000] py-4 text-center">
-              {language === 'bn'
+              {bn
                 ? 'এখনো কোনো নোটিফিকেশন লগ নেই।'
                 : 'No notification logs recorded yet.'}
             </p>

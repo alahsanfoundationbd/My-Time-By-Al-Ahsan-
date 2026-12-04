@@ -10,6 +10,8 @@ import type {
   HabitLog,
   NotificationLog,
   NotificationSubscription,
+  OverviewSettings,
+  OverviewSlide,
   PrayerName,
   PrayerSettings,
   PrayerTimeLog,
@@ -50,6 +52,8 @@ export interface LocalDbSchema {
   habits: Habit[];
   habit_logs: HabitLog[];
   app_settings: AppSettings[];
+  overview_slides: OverviewSlide[];
+  overview_settings: OverviewSettings[];
 }
 
 const DATA_DIR = process.env.VERCEL
@@ -240,6 +244,8 @@ function emptyStore(): LocalDbSchema {
     habits: [],
     habit_logs: [],
     app_settings: [],
+    overview_slides: [],
+    overview_settings: [],
   };
 }
 
@@ -589,9 +595,19 @@ export async function ensureSupabaseUserProfile(
   }
 
   const configuredOwnerEmail = (process.env.OWNER_EMAIL || '').trim().toLowerCase();
-  const isOwner = Boolean(
+  let isOwner = Boolean(
     configuredOwnerEmail && email.toLowerCase() === configuredOwnerEmail
   );
+  if (!isOwner && !existing) {
+    const { data: existingOwners } = await admin
+      .from('profiles')
+      .select('id')
+      .eq('role', 'owner')
+      .limit(1);
+    if (!existingOwners || existingOwners.length === 0) {
+      isOwner = true;
+    }
+  }
   const targetRole: 'owner' | 'user' = isOwner ? 'owner' : 'user';
 
   const metadataName =
@@ -608,10 +624,17 @@ export async function ensureSupabaseUserProfile(
 
   if (existing) {
     profile = existing as Profile;
+    const updates: Partial<Profile> = {};
     if (metadataAvatar && !profile.avatar_url) {
+      updates.avatar_url = metadataAvatar;
+    }
+    if (isOwner && profile.role !== 'owner') {
+      updates.role = 'owner';
+    }
+    if (Object.keys(updates).length > 0) {
       const { data: updated } = await admin
         .from('profiles')
-        .update({ avatar_url: metadataAvatar, updated_at: new Date().toISOString() })
+        .update({ ...updates, updated_at: new Date().toISOString() })
         .eq('id', userId)
         .select('*')
         .single();
@@ -791,3 +814,446 @@ export function updateScheduleStatusLocal(
     sch.retry_count += 1;
   }
 }
+
+export function isSafeSlideImageUrl(url: string | null | undefined): boolean {
+  if (!url) return true;
+  const trimmed = url.trim();
+  if (!trimmed) return true;
+  if (trimmed.startsWith('/')) return !trimmed.startsWith('//');
+  if (/^https?:\/\//i.test(trimmed)) return trimmed.length <= 2048;
+  if (/^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(trimmed)) {
+    return trimmed.length <= 2_600_000;
+  }
+  return false;
+}
+
+const DEFAULT_SLIDE_TEMPLATES: Array<
+  Pick<OverviewSlide, 'title' | 'description' | 'cta_label' | 'cta_tab' | 'image_url'>
+> = [
+  {
+    title: 'MyTime Smart Planner & Daily Focus',
+    description:
+      'Organize tasks, prayer times, and daily routines across Bangladesh and global timezones with real-time progress tracking.',
+    cta_label: 'View Reminders',
+    cta_tab: 'reminders',
+    image_url: null,
+  },
+  {
+    title: 'Reliable Background Web Push Alerts',
+    description:
+      'Advance notifications, snooze scheduling, and recurring reminders delivered to mobile & desktop devices via Service Worker.',
+    cta_label: 'Notification Center',
+    cta_tab: 'notifications',
+    image_url: null,
+  },
+  {
+    title: 'Prayer Times & Habit Consistency',
+    description:
+      'Track all five daily prayers with Azan and Jamaat alerts alongside your daily, weekly, and monthly personal habits.',
+    cta_label: 'Open Prayer Schedule',
+    cta_tab: 'prayer',
+    image_url: null,
+  },
+];
+
+export function ensureLocalOverviewDefaults(
+  store: LocalDbSchema,
+  ownerId: string
+): {
+  publishedSlides: OverviewSlide[];
+  allSlides: OverviewSlide[];
+  settings: OverviewSettings;
+} {
+  if (!Array.isArray(store.overview_slides)) store.overview_slides = [];
+  if (!Array.isArray(store.overview_settings)) store.overview_settings = [];
+
+  const nowIso = new Date().toISOString();
+  let settings = store.overview_settings[0] || null;
+  if (!settings) {
+    settings = {
+      id: crypto.randomUUID(),
+      owner_id: ownerId,
+      rotation_interval_seconds: 3,
+      auto_play: true,
+      show_metrics_overlay: true,
+      initialized: true,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    store.overview_settings.push(settings);
+
+    if (store.overview_slides.length === 0) {
+      DEFAULT_SLIDE_TEMPLATES.forEach((tpl, index) => {
+        store.overview_slides.push({
+          id: crypto.randomUUID(),
+          owner_id: ownerId,
+          title: tpl.title,
+          description: tpl.description,
+          image_url: tpl.image_url,
+          cta_label: tpl.cta_label,
+          cta_tab: tpl.cta_tab,
+          is_enabled: true,
+          sort_order: index,
+          created_at: nowIso,
+          updated_at: nowIso,
+        });
+      });
+    }
+  }
+
+  const allSlides = [...store.overview_slides].sort(
+    (a, b) => a.sort_order - b.sort_order || a.created_at.localeCompare(b.created_at)
+  );
+  const publishedSlides = allSlides.filter((s) => s.is_enabled);
+  return { publishedSlides, allSlides, settings };
+}
+
+export async function syncSupabaseReminderSchedules(
+  client: SupabaseClient,
+  reminder: Reminder
+): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await client
+    .from('reminder_schedules')
+    .update({ status: 'Cancelled', updated_at: nowIso })
+    .eq('reminder_id', reminder.id)
+    .in('status', ['Pending', 'Failed']);
+
+  if (
+    !reminder.is_enabled ||
+    (reminder.status !== 'pending' && reminder.status !== 'snoozed')
+  ) {
+    return;
+  }
+
+  const targetUtc =
+    reminder.status === 'snoozed' && reminder.snoozed_until_utc
+      ? reminder.snoozed_until_utc
+      : reminder.due_at_utc;
+
+  const offsets =
+    reminder.status === 'snoozed' ? [0] : reminder.advance_minutes || [0];
+
+  const slots = buildScheduleSlots({
+    reminderId: reminder.id,
+    dueAtUtc: targetUtc,
+    advanceMinutes: offsets,
+  });
+
+  if (slots.length === 0) return;
+
+  await client.from('reminder_schedules').upsert(
+    slots.map((s) => ({
+      owner_id: reminder.owner_id,
+      reminder_id: reminder.id,
+      offset_minutes: s.offset_minutes,
+      scheduled_at_utc: s.scheduled_at_utc,
+      idempotency_key: s.idempotency_key,
+      status: 'Pending',
+      retry_count: 0,
+      last_error: null,
+      updated_at: nowIso,
+    })),
+    { onConflict: 'idempotency_key' }
+  );
+}
+
+export async function createNextSupabaseRecurringReminder(
+  client: SupabaseClient,
+  completedReminder: Reminder
+): Promise<Reminder | null> {
+  if (completedReminder.repeat_type === 'none') return null;
+
+  const next = computeNextOccurrence({
+    due_date: completedReminder.due_date,
+    due_time: completedReminder.due_time.slice(0, 5),
+    timezone: completedReminder.timezone,
+    repeat_type: completedReminder.repeat_type,
+    repeat_interval: completedReminder.repeat_interval,
+    repeat_unit: completedReminder.repeat_unit,
+    repeat_weekdays: completedReminder.repeat_weekdays || [],
+    afterUtc: new Date(),
+  });
+
+  if (!next) return null;
+
+  const { data: existingDup } = await client
+    .from('reminders')
+    .select('id')
+    .eq('owner_id', completedReminder.owner_id)
+    .eq('title', completedReminder.title)
+    .eq('due_at_utc', next.due_at_utc)
+    .eq('status', 'pending')
+    .limit(1);
+
+  if (existingDup && existingDup.length > 0) {
+    return null;
+  }
+
+  const { data: created, error } = await client
+    .from('reminders')
+    .insert({
+      owner_id: completedReminder.owner_id,
+      category_id: completedReminder.category_id,
+      title: completedReminder.title,
+      description: completedReminder.description,
+      category_name: completedReminder.category_name,
+      priority: completedReminder.priority,
+      due_date: next.due_date,
+      due_time: next.due_time,
+      timezone: completedReminder.timezone,
+      due_at_utc: next.due_at_utc,
+      repeat_type: completedReminder.repeat_type,
+      repeat_interval: completedReminder.repeat_interval,
+      repeat_unit: completedReminder.repeat_unit,
+      repeat_weekdays: completedReminder.repeat_weekdays || [],
+      advance_minutes: completedReminder.advance_minutes || [0],
+      sound_preference: completedReminder.sound_preference,
+      is_enabled: completedReminder.is_enabled,
+      status: 'pending',
+      snoozed_until_utc: null,
+      completed_at: null,
+      recovery_policy: completedReminder.recovery_policy,
+      recovery_window_minutes: completedReminder.recovery_window_minutes,
+    })
+    .select('*')
+    .single();
+
+  if (error || !created) return null;
+  await syncSupabaseReminderSchedules(client, created as Reminder);
+  return created as Reminder;
+}
+
+export async function syncSupabasePrayerSchedulesAndLogs(
+  client: SupabaseClient,
+  ownerId: string,
+  settings: PrayerSettings,
+  timezone: string
+): Promise<PrayerTimeLog[]> {
+  const today = getTodayDateInTimezone(timezone);
+  const prayers: Array<{
+    name: PrayerName;
+    azan: string;
+    jamaat: string;
+    enabled: boolean;
+  }> = [
+    { name: 'Fajr', azan: settings.fajr_time, jamaat: settings.fajr_jamaat, enabled: settings.fajr_enabled },
+    { name: 'Dhuhr', azan: settings.dhuhr_time, jamaat: settings.dhuhr_jamaat, enabled: settings.dhuhr_enabled },
+    { name: 'Asr', azan: settings.asr_time, jamaat: settings.asr_jamaat, enabled: settings.asr_enabled },
+    { name: 'Maghrib', azan: settings.maghrib_time, jamaat: settings.maghrib_jamaat, enabled: settings.maghrib_enabled },
+    { name: 'Isha', azan: settings.isha_time, jamaat: settings.isha_jamaat, enabled: settings.isha_enabled },
+  ];
+
+  // Fetch existing today's prayer logs
+  const { data: existingLogs } = await client
+    .from('prayer_times')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .eq('prayer_date', today);
+
+  const existingLogMap = new Map(
+    (existingLogs || []).map((row) => [row.prayer_name as PrayerName, row as PrayerTimeLog])
+  );
+
+  for (const p of prayers) {
+    const existingLog = existingLogMap.get(p.name);
+    if (!existingLog) {
+      await client.from('prayer_times').upsert(
+        {
+          owner_id: ownerId,
+          prayer_date: today,
+          prayer_name: p.name,
+          azan_time: p.azan.slice(0, 5),
+          jamaat_time: p.jamaat.slice(0, 5),
+          completed: false,
+          completed_at: null,
+          notes: '',
+        },
+        { onConflict: 'owner_id,prayer_date,prayer_name' }
+      );
+    } else {
+      await client
+        .from('prayer_times')
+        .update({
+          azan_time: p.azan.slice(0, 5),
+          jamaat_time: p.jamaat.slice(0, 5),
+        })
+        .eq('id', existingLog.id);
+    }
+
+    const tagTitle = `Prayer: ${p.name}`;
+    const dueTime = p.azan.slice(0, 5);
+    const dueUtc = localDateTimeToUtcIso(today, dueTime, timezone);
+    const adv = settings.advance_minutes > 0 ? [0, settings.advance_minutes] : [0];
+
+    const { data: existingRem } = await client
+      .from('reminders')
+      .select('*')
+      .eq('owner_id', ownerId)
+      .eq('category_name', 'Prayer & Ibadah')
+      .eq('title', tagTitle)
+      .limit(1)
+      .maybeSingle();
+
+    if (existingRem) {
+      const { data: updatedRem } = await client
+        .from('reminders')
+        .update({
+          due_date: today,
+          due_time: dueTime,
+          timezone,
+          due_at_utc: dueUtc,
+          is_enabled: p.enabled,
+          advance_minutes: adv,
+          status: 'pending',
+        })
+        .eq('id', existingRem.id)
+        .select('*')
+        .single();
+      if (updatedRem) {
+        await syncSupabaseReminderSchedules(client, updatedRem as Reminder);
+      }
+    } else if (p.enabled) {
+      const { data: createdRem } = await client
+        .from('reminders')
+        .insert({
+          owner_id: ownerId,
+          category_id: null,
+          title: tagTitle,
+          description: `${p.name} prayer reminder (Azan ${dueTime})`,
+          category_name: 'Prayer & Ibadah',
+          priority: 'high',
+          due_date: today,
+          due_time: dueTime,
+          timezone,
+          due_at_utc: dueUtc,
+          repeat_type: 'daily',
+          repeat_interval: 1,
+          repeat_unit: 'days',
+          repeat_weekdays: [],
+          advance_minutes: adv,
+          sound_preference: 'default',
+          is_enabled: true,
+          status: 'pending',
+          recovery_policy: 'skip_if_stale',
+          recovery_window_minutes: 30,
+        })
+        .select('*')
+        .single();
+      if (createdRem) {
+        await syncSupabaseReminderSchedules(client, createdRem as Reminder);
+      }
+    }
+  }
+
+  const { data: refreshedLogs } = await client
+    .from('prayer_times')
+    .select('*')
+    .eq('owner_id', ownerId)
+    .eq('prayer_date', today);
+
+  return (refreshedLogs || []) as PrayerTimeLog[];
+}
+
+export async function ensureSupabaseOverviewDefaults(
+  client: SupabaseClient,
+  ownerId: string,
+  canSeed: boolean
+): Promise<{
+  publishedSlides: OverviewSlide[];
+  allSlides: OverviewSlide[];
+  settings: OverviewSettings;
+  schemaMissing?: boolean;
+}> {
+  const { data: settingsRows, error: setErr } = await client
+    .from('overview_settings')
+    .select('*')
+    .order('created_at', { ascending: true })
+    .limit(1);
+
+  if (setErr && isSchemaOrPermissionError(setErr)) {
+    const nowIso = new Date().toISOString();
+    return {
+      publishedSlides: [],
+      allSlides: [],
+      settings: {
+        id: ownerId,
+        owner_id: ownerId,
+        rotation_interval_seconds: 3,
+        auto_play: true,
+        show_metrics_overlay: true,
+        initialized: false,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+      schemaMissing: true,
+    };
+  }
+
+  let settings = (settingsRows?.[0] as OverviewSettings | undefined) || null;
+  if (!settings && canSeed) {
+    const { data: insertedSettings, error: insSetErr } = await client
+      .from('overview_settings')
+      .upsert(
+        {
+          owner_id: ownerId,
+          rotation_interval_seconds: 3,
+          auto_play: true,
+          show_metrics_overlay: true,
+          initialized: true,
+        },
+        { onConflict: 'owner_id' }
+      )
+      .select('*')
+      .single();
+
+    if (!insSetErr && insertedSettings) {
+      settings = insertedSettings as OverviewSettings;
+
+      const { count } = await client
+        .from('overview_slides')
+        .select('id', { count: 'exact', head: true });
+
+      if ((count ?? 0) === 0) {
+        await client.from('overview_slides').insert(
+          DEFAULT_SLIDE_TEMPLATES.map((tpl, index) => ({
+            owner_id: ownerId,
+            title: tpl.title,
+            description: tpl.description,
+            image_url: tpl.image_url,
+            cta_label: tpl.cta_label,
+            cta_tab: tpl.cta_tab,
+            is_enabled: true,
+            sort_order: index,
+          }))
+        );
+      }
+    }
+  }
+
+  const { data: slideRows } = await client
+    .from('overview_slides')
+    .select('*')
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true });
+
+  const allSlides = (slideRows || []) as OverviewSlide[];
+  const publishedSlides = allSlides.filter((s) => s.is_enabled);
+  const nowIso = new Date().toISOString();
+
+  return {
+    publishedSlides,
+    allSlides,
+    settings: settings || {
+      id: ownerId,
+      owner_id: ownerId,
+      rotation_interval_seconds: 3,
+      auto_play: true,
+      show_metrics_overlay: true,
+      initialized: false,
+      created_at: nowIso,
+      updated_at: nowIso,
+    },
+  };
+}
+

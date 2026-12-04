@@ -4,8 +4,10 @@ import { z } from 'zod';
 import type {
   AppSettings,
   Habit,
+  NotificationDiagnostics,
   NotificationLog,
   NotificationSubscription,
+  OverviewSlide,
   PrayerName,
   PrayerSettings,
   Profile,
@@ -13,6 +15,7 @@ import type {
 } from '../types/mytime.js';
 import { validateBackupJson, buildBackupPayload } from '../utils/backup.js';
 import {
+  addDaysToDateString,
   getTodayDateInTimezone,
   isValidTimeZone,
   localDateTimeToUtcIso,
@@ -26,27 +29,42 @@ import {
   appendLogEntry,
   buildPrayerReminderSchedules,
   createNextRecurringReminderLocal,
+  createNextSupabaseRecurringReminder,
+  ensureLocalOverviewDefaults,
+  ensureSupabaseOverviewDefaults,
   ensureSupabaseOwnerProfile,
   getSupabaseAdmin,
   getSupabasePublicClient,
   getSupabaseScopedClient,
   getSystemCapabilities,
   hashPassword,
+  isSafeSlideImageUrl,
   isSchemaOrPermissionError,
   readLocalStore,
   regenerateSchedulesForReminder,
   seedOwnerDefaultsInStore,
+  seedUserDefaultsInStore,
   signSessionToken,
   SupabaseSchemaMissingError,
   syncPrayerLogsForDate,
+  syncSupabasePrayerSchedulesAndLogs,
+  syncSupabaseReminderSchedules,
   verifyPassword,
   verifySessionToken,
   writeLocalStore,
 } from './store.js';
 
 interface AuthedRequest extends Request {
-  owner?: { id: string; email: string };
+  owner?: {
+    id: string;
+    email: string;
+    userMetadata?: Record<string, unknown> | null;
+  };
   userToken?: string;
+}
+
+function getDbClient(req: AuthedRequest) {
+  return getSupabaseScopedClient(req.userToken) || getSupabaseAdmin()!;
 }
 
 // In-memory rate limiter for auth endpoints
@@ -116,7 +134,11 @@ async function requireOwner(
       return;
     }
 
-    req.owner = { id: user.id, email: user.email || 'user@mytime' };
+    req.owner = {
+      id: user.id,
+      email: user.email || 'user@mytime',
+      userMetadata: user.user_metadata || null,
+    };
     req.userToken = token;
     next();
     return;
@@ -183,7 +205,7 @@ const pushSubscriptionSchema = z.object({
 
 export function createApiRouter(): express.Router {
   const router = express.Router();
-  router.use(express.json({ limit: '2mb' }));
+  router.use(express.json({ limit: '4mb' }));
 
   // Basic security headers on API responses
   router.use((_req, res, next) => {
@@ -351,14 +373,16 @@ export function createApiRouter(): express.Router {
     }
 
     const userId = crypto.randomUUID();
+    const isFirstLocalUser = !store.ownerAuth && store.users.length === 0;
+    const assignedRole: 'owner' | 'user' = isFirstLocalUser ? 'owner' : 'user';
     store.users.push({
       id: userId,
       email: cleanEmail,
       fullName: full_name,
       passwordHash: hashPassword(password),
-      role: 'user',
+      role: assignedRole,
     });
-    seedOwnerDefaultsInStore(store, userId, cleanEmail, full_name);
+    seedUserDefaultsInStore(store, userId, cleanEmail, full_name, assignedRole);
     writeLocalStore(store);
 
     const token = signSessionToken({
@@ -422,7 +446,13 @@ export function createApiRouter(): express.Router {
     const store = readLocalStore();
     const localUser = (store.users || []).find((u) => u.email === email);
     if (localUser && verifyPassword(password, localUser.passwordHash)) {
-      seedOwnerDefaultsInStore(store, localUser.id, localUser.email, localUser.fullName);
+      seedUserDefaultsInStore(
+        store,
+        localUser.id,
+        localUser.email,
+        localUser.fullName,
+        localUser.role
+      );
       writeLocalStore(store);
       const token = signSessionToken({
         ownerId: localUser.id,
@@ -513,15 +543,18 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const client = getSupabaseScopedClient(req.userToken) || getSupabaseAdmin()!;
+      const client = getDbClient(req);
       try {
         const profile = await ensureSupabaseOwnerProfile(
           client,
           owner.id,
-          owner.email
+          owner.email,
+          owner.userMetadata
         );
         const tz = profile.timezone || 'Asia/Dhaka';
         const today = getTodayDateInTimezone(tz);
+        const thirtyDaysAgo = addDaysToDateString(today, -30);
+        const canManage = profile.role === 'owner';
 
         const [
           { data: reminders, error: remErr },
@@ -534,6 +567,7 @@ export function createApiRouter(): express.Router {
           { data: subscriptions, error: subErr },
           { data: logs, error: logErr },
           { data: appSettings, error: asErr },
+          overviewData,
         ] = await Promise.all([
           client
             .from('reminders')
@@ -556,13 +590,13 @@ export function createApiRouter(): express.Router {
             .select('*')
             .eq('owner_id', owner.id)
             .order('prayer_date', { ascending: false })
-            .limit(35),
+            .limit(90),
           client.from('habits').select('*').eq('owner_id', owner.id),
           client
             .from('habit_logs')
             .select('*')
             .eq('owner_id', owner.id)
-            .gte('log_date', today),
+            .gte('log_date', thirtyDaysAgo),
           client
             .from('notification_subscriptions')
             .select('*')
@@ -578,13 +612,24 @@ export function createApiRouter(): express.Router {
             .select('*')
             .eq('owner_id', owner.id)
             .maybeSingle(),
+          ensureSupabaseOverviewDefaults(client, owner.id, canManage),
         ]);
 
-        const firstErr = remErr || schedErr || catErr || psErr || ptErr || habErr || hlErr || subErr || logErr || asErr;
+        const firstErr =
+          remErr ||
+          schedErr ||
+          catErr ||
+          psErr ||
+          ptErr ||
+          habErr ||
+          hlErr ||
+          subErr ||
+          logErr ||
+          asErr;
         if (firstErr) {
           if (isSchemaOrPermissionError(firstErr)) {
             throw new SupabaseSchemaMissingError(
-              `Database query error: "${firstErr.message}". Run supabase/migrations/004_fix_permissions.sql in your Supabase SQL Editor.`
+              `Database query error: "${firstErr.message}". Run supabase/migrations/004_fix_permissions.sql and 005_overview_and_notification_fixes.sql in your Supabase SQL Editor.`
             );
           }
           console.warn('[MyTime Dashboard] Subquery error:', firstErr.message);
@@ -618,6 +663,12 @@ export function createApiRouter(): express.Router {
           notificationLogs: logs || [],
           capabilities: caps,
           todayInTimezone: today,
+          overview: {
+            publishedSlides: overviewData.publishedSlides,
+            allSlides: canManage ? overviewData.allSlides : [],
+            settings: overviewData.settings,
+            canManage,
+          },
         });
         return;
       } catch (err) {
@@ -636,7 +687,17 @@ export function createApiRouter(): express.Router {
     }
 
     const store = readLocalStore();
-    seedOwnerDefaultsInStore(store, owner.id, owner.email, 'MyTime Owner');
+    const existingProfile = store.profiles.find((p) => p.id === owner.id);
+    if (!existingProfile) {
+      const hasOwner = store.profiles.some((p) => p.role === 'owner');
+      seedUserDefaultsInStore(
+        store,
+        owner.id,
+        owner.email,
+        'MyTime Owner',
+        hasOwner ? 'user' : 'owner'
+      );
+    }
     const profile = store.profiles.find((p) => p.id === owner.id)!;
     const appSettings = store.app_settings.find((s) => s.owner_id === owner.id)!;
     const prayerSettings = store.prayer_settings.find(
@@ -645,6 +706,11 @@ export function createApiRouter(): express.Router {
     const tz = appSettings.timezone || profile.timezone || 'Asia/Dhaka';
     const today = getTodayDateInTimezone(tz);
     syncPrayerLogsForDate(store, owner.id, today, prayerSettings);
+    const canManage =
+      profile.role === 'owner' ||
+      store.ownerAuth?.id === owner.id ||
+      store.profiles.length <= 1;
+    const overviewData = ensureLocalOverviewDefaults(store, owner.id);
     writeLocalStore(store);
 
     res.json({
@@ -669,6 +735,12 @@ export function createApiRouter(): express.Router {
       ),
       capabilities: caps,
       todayInTimezone: today,
+      overview: {
+        publishedSlides: overviewData.publishedSlides,
+        allSlides: canManage ? overviewData.allSlides : [],
+        settings: overviewData.settings,
+        canManage,
+      },
     });
   });
 
@@ -688,7 +760,7 @@ export function createApiRouter(): express.Router {
 
     const caps = getSystemCapabilities();
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
+      const admin = getDbClient(req);
       const { data, error } = await admin
         .from('profiles')
         .update(parsed.data)
@@ -804,8 +876,8 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data: created, error } = await admin
+      const client = getDbClient(req);
+      const { data: created, error } = await client
         .from('reminders')
         .insert({
           owner_id: owner.id,
@@ -820,24 +892,7 @@ export function createApiRouter(): express.Router {
         res.status(500).json({ error: error?.message || 'Create failed' });
         return;
       }
-      // Build schedule slots in Supabase
-      const dummyStore = readLocalStore();
-      regenerateSchedulesForReminder(dummyStore, created as Reminder);
-      const createdSlots = dummyStore.reminder_schedules.filter(
-        (s) => s.reminder_id === created.id
-      );
-      if (createdSlots.length > 0) {
-        await admin.from('reminder_schedules').insert(
-          createdSlots.map((s) => ({
-            owner_id: owner.id,
-            reminder_id: created.id,
-            offset_minutes: s.offset_minutes,
-            scheduled_at_utc: s.scheduled_at_utc,
-            idempotency_key: s.idempotency_key,
-            status: 'Pending',
-          }))
-        );
-      }
+      await syncSupabaseReminderSchedules(client, created as Reminder);
       res.status(201).json(created);
       return;
     }
@@ -890,8 +945,8 @@ export function createApiRouter(): express.Router {
 
     const caps = getSystemCapabilities();
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data: existing } = await admin
+      const client = getDbClient(req);
+      const { data: existing } = await client
         .from('reminders')
         .select('*')
         .eq('id', id)
@@ -904,23 +959,38 @@ export function createApiRouter(): express.Router {
       const nextDate = parsed.data.due_date || existing.due_date;
       const nextTime = (parsed.data.due_time || existing.due_time).slice(0, 5);
       const nextTz = parsed.data.timezone || existing.timezone;
-      const dueAtUtc = localDateTimeToUtcIso(nextDate, nextTime, nextTz);
+      if (!isValidTimeZone(nextTz)) {
+        res.status(400).json({ error: 'Invalid timezone.' });
+        return;
+      }
+      let dueAtUtc = existing.due_at_utc;
+      try {
+        dueAtUtc = localDateTimeToUtcIso(nextDate, nextTime, nextTz);
+      } catch (err) {
+        res.status(400).json({
+          error: err instanceof Error ? err.message : 'Invalid date or time.',
+        });
+        return;
+      }
 
-      const { data: updated, error } = await admin
+      const { data: updated, error } = await client
         .from('reminders')
         .update({
           ...parsed.data,
+          due_date: nextDate,
           due_time: nextTime,
+          timezone: nextTz,
           due_at_utc: dueAtUtc,
         })
         .eq('id', id)
         .eq('owner_id', owner.id)
         .select('*')
         .single();
-      if (error) {
-        res.status(500).json({ error: error.message });
+      if (error || !updated) {
+        res.status(500).json({ error: error?.message || 'Update failed' });
         return;
       }
+      await syncSupabaseReminderSchedules(client, updated as Reminder);
       res.json(updated);
       return;
     }
@@ -1000,8 +1070,8 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data: existing } = await admin
+      const client = getDbClient(req);
+      const { data: existing } = await client
         .from('reminders')
         .select('*')
         .eq('id', id)
@@ -1011,23 +1081,27 @@ export function createApiRouter(): express.Router {
         res.status(404).json({ error: 'Reminder not found.' });
         return;
       }
-      const { data: completed, error } = await admin
+      const { data: completed, error } = await client
         .from('reminders')
         .update({ status: 'completed', completed_at: nowIso })
         .eq('id', id)
         .eq('owner_id', owner.id)
         .select('*')
         .single();
-      if (error) {
-        res.status(500).json({ error: error.message });
+      if (error || !completed) {
+        res.status(500).json({ error: error?.message || 'Complete failed' });
         return;
       }
-      await admin
+      await client
         .from('reminder_schedules')
         .update({ status: 'Cancelled' })
         .eq('reminder_id', id)
         .in('status', ['Pending', 'Failed']);
-      res.json({ completed, nextOccurrence: null });
+      const nextOccurrence = await createNextSupabaseRecurringReminder(
+        client,
+        completed as Reminder
+      );
+      res.json({ completed, nextOccurrence });
       return;
     }
 
@@ -1063,8 +1137,8 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data: updated, error } = await admin
+      const client = getDbClient(req);
+      const { data: updated, error } = await client
         .from('reminders')
         .update({ status: 'snoozed', snoozed_until_utc: snoozeUntil })
         .eq('id', id)
@@ -1075,6 +1149,7 @@ export function createApiRouter(): express.Router {
         res.status(404).json({ error: 'Reminder not found.' });
         return;
       }
+      await syncSupabaseReminderSchedules(client, updated as Reminder);
       res.json(updated);
       return;
     }
@@ -1123,17 +1198,29 @@ export function createApiRouter(): express.Router {
 
     const caps = getSystemCapabilities();
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data, error } = await admin
+      const client = getDbClient(req);
+      const { data, error } = await client
         .from('prayer_settings')
         .upsert({ owner_id: owner.id, ...parsed.data }, { onConflict: 'owner_id' })
         .select('*')
         .single();
-      if (error) {
-        res.status(500).json({ error: error.message });
+      if (error || !data) {
+        res.status(500).json({ error: error?.message || 'Failed to save prayer settings' });
         return;
       }
-      res.json(data);
+      const { data: appSet } = await client
+        .from('app_settings')
+        .select('timezone')
+        .eq('owner_id', owner.id)
+        .maybeSingle();
+      const tz = appSet?.timezone || 'Asia/Dhaka';
+      const todayLogs = await syncSupabasePrayerSchedulesAndLogs(
+        client,
+        owner.id,
+        data as PrayerSettings,
+        tz
+      );
+      res.json({ prayerSettings: data, todayLogs });
       return;
     }
 
@@ -1511,8 +1598,8 @@ export function createApiRouter(): express.Router {
     }
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      const { data: subs } = await admin
+      const client = getDbClient(req);
+      const { data: subs } = await client
         .from('notification_subscriptions')
         .select('*')
         .eq('owner_id', owner.id)
@@ -1538,10 +1625,25 @@ export function createApiRouter(): express.Router {
             url: '/notifications',
           },
         });
-        if (result.ok) sent += 1;
-        else lastError = result.error || 'Push delivery failed';
+        if (result.ok) {
+          sent += 1;
+          await client
+            .from('notification_subscriptions')
+            .update({ last_success_at: nowIso, failure_reason: null })
+            .eq('id', sub.id);
+        } else {
+          lastError = result.error || 'Push delivery failed';
+          await client
+            .from('notification_subscriptions')
+            .update({
+              last_failure_at: nowIso,
+              failure_reason: lastError,
+              is_active: result.expired ? false : sub.is_active,
+            })
+            .eq('id', sub.id);
+        }
 
-        await admin.from('notification_logs').insert({
+        await client.from('notification_logs').insert({
           owner_id: owner.id,
           subscription_id: sub.id,
           delivery_identifier: deliveryId,
@@ -1628,7 +1730,180 @@ export function createApiRouter(): express.Router {
     res.json({ ok: sent > 0, sent, error: sent === 0 ? lastError : undefined });
   });
 
-  // 12. Notification Center Operations
+  // Schedule a real short-delay test reminder + schedule slot for pipeline verification
+  router.post('/push/test-scheduled', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const parsed = z
+      .object({
+        delaySeconds: z.number().int().min(0).max(120).optional().default(10),
+        title: z.string().trim().min(1).max(200).optional().default('MyTime Scheduled Test Alert'),
+      })
+      .safeParse(req.body || {});
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid test schedule parameters.' });
+      return;
+    }
+
+    const delayMs = parsed.data.delaySeconds * 1000;
+    const dueDateObj = new Date(Date.now() + delayMs);
+    const dueAtUtc = dueDateObj.toISOString();
+    const tz = 'Asia/Dhaka';
+    const dueDateLocal = getTodayDateInTimezone(tz, dueDateObj);
+    const dueTimeLocal = new Intl.DateTimeFormat('en-GB', {
+      timeZone: tz,
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(dueDateObj);
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { data: created, error } = await client
+        .from('reminders')
+        .insert({
+          owner_id: owner.id,
+          title: parsed.data.title,
+          description: `Scheduled notification test (+${parsed.data.delaySeconds}s)`,
+          category_name: 'General',
+          priority: 'high',
+          due_date: dueDateLocal,
+          due_time: dueTimeLocal,
+          timezone: tz,
+          due_at_utc: dueAtUtc,
+          repeat_type: 'none',
+          advance_minutes: [0],
+          sound_preference: 'default',
+          is_enabled: true,
+          status: 'pending',
+          recovery_policy: 'send_within_window',
+          recovery_window_minutes: 60,
+        })
+        .select('*')
+        .single();
+      if (error || !created) {
+        res.status(500).json({ error: error?.message || 'Failed to schedule test reminder' });
+        return;
+      }
+      await syncSupabaseReminderSchedules(client, created as Reminder);
+      res.status(201).json({ reminder: created, scheduledAtUtc: dueAtUtc });
+      return;
+    }
+
+    const store = readLocalStore();
+    const nowIso = new Date().toISOString();
+    const rem: Reminder = {
+      id: crypto.randomUUID(),
+      owner_id: owner.id,
+      category_id: null,
+      title: parsed.data.title,
+      description: `Scheduled notification test (+${parsed.data.delaySeconds}s)`,
+      category_name: 'General',
+      priority: 'high',
+      due_date: dueDateLocal,
+      due_time: dueTimeLocal,
+      timezone: tz,
+      due_at_utc: dueAtUtc,
+      repeat_type: 'none',
+      repeat_interval: 1,
+      repeat_unit: 'days',
+      repeat_weekdays: [],
+      advance_minutes: [0],
+      sound_preference: 'default',
+      is_enabled: true,
+      status: 'pending',
+      snoozed_until_utc: null,
+      completed_at: null,
+      recovery_policy: 'send_within_window',
+      recovery_window_minutes: 60,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    store.reminders.push(rem);
+    regenerateSchedulesForReminder(store, rem);
+    writeLocalStore(store);
+    res.status(201).json({ reminder: rem, scheduledAtUtc: dueAtUtc });
+  });
+
+  // 12. Notification Center Operations & Diagnostics
+  router.get('/notifications/diagnostics', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const caps = getSystemCapabilities();
+    const since24h = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
+
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const [{ data: subs }, { data: scheds }, { data: logs }] = await Promise.all([
+        client
+          .from('notification_subscriptions')
+          .select('id,is_active')
+          .eq('owner_id', owner.id),
+        client
+          .from('reminder_schedules')
+          .select('id,status')
+          .eq('owner_id', owner.id),
+        client
+          .from('notification_logs')
+          .select('id,title,delivery_status,error_info,created_at')
+          .eq('owner_id', owner.id)
+          .order('created_at', { ascending: false })
+          .limit(50),
+      ]);
+
+      const diag: NotificationDiagnostics = {
+        storageMode: 'supabase',
+        vapidConfigured: caps.vapidConfigured,
+        cronConfigured: caps.cronConfigured,
+        activeSubscriptionsCount: (subs || []).filter((s) => s.is_active).length,
+        pendingSchedulesCount: (scheds || []).filter((s) => s.status === 'Pending').length,
+        processingSchedulesCount: (scheds || []).filter((s) => s.status === 'Processing').length,
+        failedSchedulesCount: (scheds || []).filter((s) => s.status === 'Failed').length,
+        sentLast24hCount: (logs || []).filter(
+          (l) => l.delivery_status === 'Sent' && l.created_at >= since24h
+        ).length,
+        recentFailures: (logs || [])
+          .filter((l) => l.delivery_status === 'Failed' || l.delivery_status === 'Expired')
+          .slice(0, 5)
+          .map((l) => ({
+            id: l.id,
+            title: l.title,
+            error_info: l.error_info,
+            created_at: l.created_at,
+          })),
+      };
+      res.json(diag);
+      return;
+    }
+
+    const store = readLocalStore();
+    const subs = store.notification_subscriptions.filter((s) => s.owner_id === owner.id);
+    const scheds = store.reminder_schedules.filter((s) => s.owner_id === owner.id);
+    const logs = store.notification_logs.filter((l) => l.owner_id === owner.id);
+
+    const diag: NotificationDiagnostics = {
+      storageMode: 'local',
+      vapidConfigured: caps.vapidConfigured,
+      cronConfigured: caps.cronConfigured,
+      activeSubscriptionsCount: subs.filter((s) => s.is_active).length,
+      pendingSchedulesCount: scheds.filter((s) => s.status === 'Pending').length,
+      processingSchedulesCount: scheds.filter((s) => s.status === 'Processing').length,
+      failedSchedulesCount: scheds.filter((s) => s.status === 'Failed').length,
+      sentLast24hCount: logs.filter(
+        (l) => l.delivery_status === 'Sent' && l.created_at >= since24h
+      ).length,
+      recentFailures: logs
+        .filter((l) => l.delivery_status === 'Failed' || l.delivery_status === 'Expired')
+        .slice(0, 5)
+        .map((l) => ({
+          id: l.id,
+          title: l.title,
+          error_info: l.error_info,
+          created_at: l.created_at,
+        })),
+    };
+    res.json(diag);
+  });
+
   router.post('/notifications/dispatch-now', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
     try {
@@ -1649,8 +1924,8 @@ export function createApiRouter(): express.Router {
     const caps = getSystemCapabilities();
 
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      await admin
+      const client = getDbClient(req);
+      await client
         .from('reminder_schedules')
         .update({ status: 'Pending', retry_count: 0, last_error: null })
         .eq('id', scheduleId)
@@ -1682,8 +1957,8 @@ export function createApiRouter(): express.Router {
     const owner = req.owner!;
     const caps = getSystemCapabilities();
     if (caps.supabaseConfigured) {
-      const admin = getSupabaseAdmin()!;
-      await admin.from('notification_logs').delete().eq('owner_id', owner.id);
+      const client = getDbClient(req);
+      await client.from('notification_logs').delete().eq('owner_id', owner.id);
       res.json({ cleared: true });
       return;
     }
@@ -1694,6 +1969,335 @@ export function createApiRouter(): express.Router {
     );
     writeLocalStore(store);
     res.json({ cleared: true });
+  });
+
+  // 12B. Overview Slider & Admin Management Endpoints
+  const slideInputSchema = z.object({
+    title: z.string().trim().min(1).max(160),
+    description: z.string().max(600).optional().default(''),
+    image_url: z
+      .string()
+      .nullable()
+      .optional()
+      .default(null)
+      .refine((v) => isSafeSlideImageUrl(v), 'Invalid or unsupported image URL/format.'),
+    cta_label: z.string().trim().max(60).optional().default(''),
+    cta_tab: z
+      .enum(['dashboard', 'reminders', 'prayer', 'calendar', 'notifications', 'settings', 'admin'])
+      .optional()
+      .default('dashboard'),
+    is_enabled: z.boolean().optional().default(true),
+    sort_order: z.number().int().min(0).max(999).optional(),
+  });
+
+  const overviewSettingsSchema = z.object({
+    rotation_interval_seconds: z.number().int().min(1).max(60),
+    auto_play: z.boolean(),
+    show_metrics_overlay: z.boolean().optional().default(true),
+  });
+
+  async function resolveCanManageOverview(
+    req: AuthedRequest
+  ): Promise<{ canManage: boolean }> {
+    const owner = req.owner!;
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const profile = await ensureSupabaseOwnerProfile(
+        client,
+        owner.id,
+        owner.email,
+        owner.userMetadata
+      );
+      return { canManage: profile.role === 'owner' };
+    }
+    const store = readLocalStore();
+    const profile = store.profiles.find((p) => p.id === owner.id);
+    const canManage =
+      profile?.role === 'owner' ||
+      store.ownerAuth?.id === owner.id ||
+      store.profiles.length <= 1;
+    return { canManage };
+  }
+
+  router.get('/overview', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const caps = getSystemCapabilities();
+    const { canManage } = await resolveCanManageOverview(req);
+
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const data = await ensureSupabaseOverviewDefaults(client, owner.id, canManage);
+      if (data.schemaMissing) {
+        res.status(503).json({
+          error:
+            'Overview tables not initialized. Run supabase/migrations/005_overview_and_notification_fixes.sql in Supabase SQL Editor.',
+          code: 'SUPABASE_SCHEMA_MISSING',
+        });
+        return;
+      }
+      res.json({
+        publishedSlides: data.publishedSlides,
+        allSlides: canManage ? data.allSlides : [],
+        settings: data.settings,
+        canManage,
+      });
+      return;
+    }
+
+    const store = readLocalStore();
+    const data = ensureLocalOverviewDefaults(store, owner.id);
+    writeLocalStore(store);
+    res.json({
+      publishedSlides: data.publishedSlides,
+      allSlides: canManage ? data.allSlides : [],
+      settings: data.settings,
+      canManage,
+    });
+  });
+
+  router.post('/overview/slides', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { canManage } = await resolveCanManageOverview(req);
+    if (!canManage) {
+      res.status(403).json({ error: 'Only administrators can manage overview slides.' });
+      return;
+    }
+    const parsed = slideInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid slide payload.' });
+      return;
+    }
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { count } = await client
+        .from('overview_slides')
+        .select('id', { count: 'exact', head: true });
+      const sortOrder = parsed.data.sort_order ?? (count ?? 0);
+      const { data: created, error } = await client
+        .from('overview_slides')
+        .insert({
+          owner_id: owner.id,
+          title: parsed.data.title,
+          description: parsed.data.description,
+          image_url: parsed.data.image_url || null,
+          cta_label: parsed.data.cta_label,
+          cta_tab: parsed.data.cta_tab,
+          is_enabled: parsed.data.is_enabled,
+          sort_order: sortOrder,
+        })
+        .select('*')
+        .single();
+      if (error || !created) {
+        res.status(500).json({ error: error?.message || 'Failed to create slide.' });
+        return;
+      }
+      res.status(201).json(created);
+      return;
+    }
+
+    const store = readLocalStore();
+    ensureLocalOverviewDefaults(store, owner.id);
+    const nowIso = new Date().toISOString();
+    const maxSort = store.overview_slides.reduce(
+      (max, s) => Math.max(max, s.sort_order),
+      -1
+    );
+    const slide: OverviewSlide = {
+      id: crypto.randomUUID(),
+      owner_id: owner.id,
+      title: parsed.data.title,
+      description: parsed.data.description,
+      image_url: parsed.data.image_url || null,
+      cta_label: parsed.data.cta_label,
+      cta_tab: parsed.data.cta_tab,
+      is_enabled: parsed.data.is_enabled,
+      sort_order: parsed.data.sort_order ?? maxSort + 1,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    store.overview_slides.push(slide);
+    writeLocalStore(store);
+    res.status(201).json(slide);
+  });
+
+  router.put('/overview/slides/reorder', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { canManage } = await resolveCanManageOverview(req);
+    if (!canManage) {
+      res.status(403).json({ error: 'Only administrators can reorder overview slides.' });
+      return;
+    }
+    const parsed = z
+      .object({ slideIds: z.array(z.string().min(1)).min(1) })
+      .safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Provide slideIds array.' });
+      return;
+    }
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      await Promise.all(
+        parsed.data.slideIds.map((id, idx) =>
+          client
+            .from('overview_slides')
+            .update({ sort_order: idx })
+            .eq('id', id)
+            .eq('owner_id', owner.id)
+        )
+      );
+      const { data: slides } = await client
+        .from('overview_slides')
+        .select('*')
+        .order('sort_order', { ascending: true });
+      res.json({ slides: slides || [] });
+      return;
+    }
+
+    const store = readLocalStore();
+    const nowIso = new Date().toISOString();
+    parsed.data.slideIds.forEach((id, idx) => {
+      const slide = store.overview_slides.find((s) => s.id === id);
+      if (slide) {
+        slide.sort_order = idx;
+        slide.updated_at = nowIso;
+      }
+    });
+    store.overview_slides.sort((a, b) => a.sort_order - b.sort_order);
+    writeLocalStore(store);
+    res.json({ slides: store.overview_slides });
+  });
+
+  router.patch('/overview/slides/:id', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { id } = req.params;
+    const { canManage } = await resolveCanManageOverview(req);
+    if (!canManage) {
+      res.status(403).json({ error: 'Only administrators can update overview slides.' });
+      return;
+    }
+    const parsed = slideInputSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid slide update.' });
+      return;
+    }
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { data: updated, error } = await client
+        .from('overview_slides')
+        .update(parsed.data)
+        .eq('id', id)
+        .eq('owner_id', owner.id)
+        .select('*')
+        .single();
+      if (error || !updated) {
+        res.status(404).json({ error: error?.message || 'Slide not found.' });
+        return;
+      }
+      res.json(updated);
+      return;
+    }
+
+    const store = readLocalStore();
+    const slide = store.overview_slides.find((s) => s.id === id);
+    if (!slide) {
+      res.status(404).json({ error: 'Slide not found.' });
+      return;
+    }
+    Object.assign(slide, parsed.data, { updated_at: new Date().toISOString() });
+    writeLocalStore(store);
+    res.json(slide);
+  });
+
+  router.delete('/overview/slides/:id', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { id } = req.params;
+    const { canManage } = await resolveCanManageOverview(req);
+    if (!canManage) {
+      res.status(403).json({ error: 'Only administrators can delete overview slides.' });
+      return;
+    }
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { error } = await client
+        .from('overview_slides')
+        .delete()
+        .eq('id', id)
+        .eq('owner_id', owner.id);
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ deleted: true });
+      return;
+    }
+
+    const store = readLocalStore();
+    const before = store.overview_slides.length;
+    store.overview_slides = store.overview_slides.filter((s) => s.id !== id);
+    if (store.overview_slides.length === before) {
+      res.status(404).json({ error: 'Slide not found.' });
+      return;
+    }
+    writeLocalStore(store);
+    res.json({ deleted: true });
+  });
+
+  router.put('/overview/settings', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { canManage } = await resolveCanManageOverview(req);
+    if (!canManage) {
+      res.status(403).json({ error: 'Only administrators can update overview settings.' });
+      return;
+    }
+    const parsed = overviewSettingsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid overview settings.' });
+      return;
+    }
+
+    const caps = getSystemCapabilities();
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { data, error } = await client
+        .from('overview_settings')
+        .upsert(
+          {
+            owner_id: owner.id,
+            rotation_interval_seconds: parsed.data.rotation_interval_seconds,
+            auto_play: parsed.data.auto_play,
+            show_metrics_overlay: parsed.data.show_metrics_overlay,
+            initialized: true,
+          },
+          { onConflict: 'owner_id' }
+        )
+        .select('*')
+        .single();
+      if (error || !data) {
+        res.status(500).json({ error: error?.message || 'Failed to save overview settings.' });
+        return;
+      }
+      res.json(data);
+      return;
+    }
+
+    const store = readLocalStore();
+    const { settings } = ensureLocalOverviewDefaults(store, owner.id);
+    settings.rotation_interval_seconds = parsed.data.rotation_interval_seconds;
+    settings.auto_play = parsed.data.auto_play;
+    settings.show_metrics_overlay = parsed.data.show_metrics_overlay;
+    settings.initialized = true;
+    settings.updated_at = new Date().toISOString();
+    writeLocalStore(store);
+    res.json(settings);
   });
 
   // 13. Backup Export & Validated Restore

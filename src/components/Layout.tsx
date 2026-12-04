@@ -10,6 +10,7 @@ import {
   Moon,
   Plus,
   Settings,
+  SlidersHorizontal,
   WifiOff,
 } from 'lucide-react';
 import type { LanguageCode } from '../types/mytime';
@@ -23,7 +24,8 @@ export type ActiveTab =
   | 'prayer'
   | 'calendar'
   | 'notifications'
-  | 'settings';
+  | 'settings'
+  | 'admin';
 
 interface LayoutProps {
   activeTab: ActiveTab;
@@ -34,6 +36,7 @@ interface LayoutProps {
   ownerName: string;
   userEmail?: string;
   userAvatar?: string | null;
+  canManageAdmin?: boolean;
   children: React.ReactNode;
 }
 
@@ -46,6 +49,7 @@ export const Layout: React.FC<LayoutProps> = ({
   ownerName,
   userEmail,
   userAvatar,
+  canManageAdmin = false,
   children,
 }) => {
   const t = TRANSLATIONS[language];
@@ -64,13 +68,23 @@ export const Layout: React.FC<LayoutProps> = ({
     { id: 'prayer', label: t.navPrayer, shortLabel: language === 'bn' ? 'নামাজ' : 'Prayer', icon: Moon },
     { id: 'calendar', label: t.navCalendar, shortLabel: language === 'bn' ? 'ক্যালেন্ডার' : 'Calendar', icon: CalendarDays },
     { id: 'notifications', label: t.navNotifications, shortLabel: language === 'bn' ? 'অ্যালার্ট' : 'Alerts', icon: Bell },
+    ...(canManageAdmin
+      ? [
+          {
+            id: 'admin' as ActiveTab,
+            label: t.navAdmin,
+            shortLabel: language === 'bn' ? 'অ্যাডমিন' : 'Admin',
+            icon: SlidersHorizontal,
+          },
+        ]
+      : []),
     { id: 'settings', label: t.navSettings, shortLabel: t.navSettings, icon: Settings },
   ];
 
   const mobileTabs = navItems.slice(0, 5);
 
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col lg:flex-row">
+    <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col lg:flex-row overflow-x-hidden">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#4A90E2] bg-[#FFFFFF] p-5 justify-between">
         <div>
@@ -89,6 +103,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 <button
                   key={item.id}
                   type="button"
+                  data-testid={`nav-${item.id}`}
                   onClick={() => onTabChange(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
@@ -137,7 +152,7 @@ export const Layout: React.FC<LayoutProps> = ({
           <button
             type="button"
             onClick={onLogout}
-            className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-medium cursor-pointer hover:bg-[#F8FAFC]"
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-medium cursor-pointer"
           >
             <LogOut className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
             <span>{t.logout}</span>
@@ -146,9 +161,9 @@ export const Layout: React.FC<LayoutProps> = ({
       </aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
-        {/* Top Header Bar (Strict 3-zone contract & compact height for mobile <= 15% cap) */}
-        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF] border-b border-[#4A90E2] px-4 lg:px-8 flex items-center justify-between gap-4">
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0">
+        {/* Top Header Bar */}
+        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF] border-b border-[#4A90E2] px-4 lg:px-8 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Clock className="w-5 h-5 text-[#4A90E2] lg:hidden shrink-0" aria-hidden="true" />
             <span className="text-base font-bold text-[#000000] truncate">
@@ -156,7 +171,7 @@ export const Layout: React.FC<LayoutProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {!isInstalled && isInstallable && (
               <button
                 type="button"
@@ -164,7 +179,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
-                <span>{t.installApp}</span>
+                <span className="hidden sm:inline">{t.installApp}</span>
               </button>
             )}
 
@@ -175,7 +190,7 @@ export const Layout: React.FC<LayoutProps> = ({
                 className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer whitespace-nowrap"
               >
                 <Download className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
-                <span>{t.installApp}</span>
+                <span className="hidden sm:inline">{t.installApp}</span>
               </button>
             )}
 
@@ -188,11 +203,30 @@ export const Layout: React.FC<LayoutProps> = ({
               <span>{t.newReminder}</span>
             </button>
 
+            {canManageAdmin && (
+              <button
+                type="button"
+                onClick={() => onTabChange('admin')}
+                aria-label={t.navAdmin}
+                className={`lg:hidden p-2 rounded-xl border border-[#4A90E2] min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer ${
+                  activeTab === 'admin'
+                    ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                    : 'bg-[#FFFFFF] text-[#4A90E2]'
+                }`}
+              >
+                <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => onTabChange('settings')}
               aria-label={t.navSettings}
-              className="lg:hidden p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] min-h-[40px] min-w-[40px] flex items-center justify-center"
+              className={`lg:hidden p-2 rounded-xl border border-[#4A90E2] min-h-[40px] min-w-[40px] flex items-center justify-center cursor-pointer ${
+                activeTab === 'settings'
+                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                  : 'bg-[#FFFFFF] text-[#4A90E2]'
+              }`}
             >
               <Settings className="w-4 h-4" aria-hidden="true" />
             </button>
@@ -209,12 +243,12 @@ export const Layout: React.FC<LayoutProps> = ({
           </div>
         )}
 
-        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto min-w-0">
           {children}
         </main>
       </div>
 
-      {/* Mobile Fixed Bottom Navigation Bar (56px height + 56px header = 112px <= 15% of 844px) */}
+      {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Bottom Navigation"
         className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FFFFFF] border-t border-[#4A90E2] grid grid-cols-5"

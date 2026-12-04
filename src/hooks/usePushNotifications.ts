@@ -12,6 +12,38 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array {
   return outputArray;
 }
 
+function uint8ArraysEqual(a: Uint8Array, b: Uint8Array): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] !== b[i]) return false;
+  }
+  return true;
+}
+
+async function getReadyRegistrationWithTimeout(
+  timeoutMs = 4500
+): Promise<ServiceWorkerRegistration | null> {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return null;
+  }
+
+  let existing = await navigator.serviceWorker.getRegistration();
+  if (!existing && import.meta.env.PROD) {
+    try {
+      existing = await navigator.serviceWorker.register('/sw.js');
+    } catch {
+      // ignore registration fallback error
+    }
+  }
+
+  const readyPromise = navigator.serviceWorker.ready;
+  const timeoutPromise = new Promise<null>((resolve) =>
+    window.setTimeout(() => resolve(null), timeoutMs)
+  );
+  const readyReg = await Promise.race([readyPromise, timeoutPromise]);
+  return readyReg || existing || null;
+}
+
 export function usePushNotifications(
   vapidPublicKey: string | null,
   onSynced?: () => void
@@ -27,6 +59,7 @@ export function usePushNotifications(
   );
   const [swReady, setSwReady] = useState(false);
   const [subEndpoint, setSubEndpoint] = useState<string | null>(null);
+  const [keyMatches, setKeyMatches] = useState<boolean>(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -34,14 +67,26 @@ export function usePushNotifications(
     if (!supported) return;
     setPermission(Notification.permission);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      setSwReady(true);
+      const reg = await getReadyRegistrationWithTimeout(3500);
+      if (!reg) {
+        setSwReady(false);
+        return;
+      }
+      setSwReady(Boolean(reg.active || reg.installing || reg.waiting));
       const sub = await reg.pushManager.getSubscription();
       setSubEndpoint(sub ? sub.endpoint : null);
+
+      if (sub && vapidPublicKey && sub.options?.applicationServerKey) {
+        const existingKey = new Uint8Array(sub.options.applicationServerKey);
+        const targetKey = urlBase64ToUint8Array(vapidPublicKey);
+        setKeyMatches(uint8ArraysEqual(existingKey, targetKey));
+      } else {
+        setKeyMatches(true);
+      }
     } catch {
       setSwReady(false);
     }
-  }, [supported]);
+  }, [supported, vapidPublicKey]);
 
   useEffect(() => {
     void checkExisting();
@@ -67,7 +112,14 @@ export function usePushNotifications(
         return false;
       }
 
-      const reg = await navigator.serviceWorker.ready;
+      const reg = await getReadyRegistrationWithTimeout(6000);
+      if (!reg) {
+        setSwReady(false);
+        setError(
+          'Service Worker is not active yet. In production HTTPS builds, reload once or ensure /sw.js is served cleanly.'
+        );
+        return false;
+      }
       setSwReady(true);
 
       if (!vapidPublicKey) {
@@ -77,13 +129,22 @@ export function usePushNotifications(
         return false;
       }
 
-      // Check existing subscription; if key rotated, unsubscribe old and create fresh
+      const targetKey = urlBase64ToUint8Array(vapidPublicKey);
       let sub = await reg.pushManager.getSubscription();
+
+      // Detect VAPID key rotation and automatically re-subscribe with the current key
+      if (sub && sub.options?.applicationServerKey) {
+        const existingKey = new Uint8Array(sub.options.applicationServerKey);
+        if (!uint8ArraysEqual(existingKey, targetKey)) {
+          await sub.unsubscribe().catch(() => {});
+          sub = null;
+        }
+      }
+
       if (!sub) {
-        const appServerKey = urlBase64ToUint8Array(vapidPublicKey);
         sub = await reg.pushManager.subscribe({
           userVisibleOnly: true,
-          applicationServerKey: appServerKey.buffer as ArrayBuffer,
+          applicationServerKey: targetKey.buffer as ArrayBuffer,
         });
       }
 
@@ -111,6 +172,7 @@ export function usePushNotifications(
       });
 
       setSubEndpoint(json.endpoint);
+      setKeyMatches(true);
       onSynced?.();
       return true;
     } catch (err) {
@@ -128,8 +190,8 @@ export function usePushNotifications(
     setBusy(true);
     setError(null);
     try {
-      const reg = await navigator.serviceWorker.ready;
-      const sub = await reg.pushManager.getSubscription();
+      const reg = await getReadyRegistrationWithTimeout(4000);
+      const sub = reg ? await reg.pushManager.getSubscription() : null;
       const endpoint = sub?.endpoint || subEndpoint || '';
       if (sub) {
         await sub.unsubscribe();
@@ -139,6 +201,7 @@ export function usePushNotifications(
         body: JSON.stringify({ endpoint }),
       });
       setSubEndpoint(null);
+      setKeyMatches(true);
       onSynced?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to unsubscribe.');
@@ -152,6 +215,7 @@ export function usePushNotifications(
     permission,
     swReady,
     subEndpoint,
+    keyMatches,
     busy,
     error,
     enableAndSubscribe,

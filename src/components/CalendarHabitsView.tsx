@@ -1,5 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { CalendarDays, Check, Plus, Trash2 } from 'lucide-react';
+import {
+  CalendarDays,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import type {
   Habit,
   HabitFrequency,
@@ -35,6 +42,9 @@ interface CalendarHabitsViewProps {
   }) => Promise<void>;
 }
 
+const WEEKDAYS_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', 'বৃহঃ', 'শুক্র', 'শনি'];
+
 export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   reminders,
   habits,
@@ -49,6 +59,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   onToggleHabit,
 }) => {
   const t = TRANSLATIONS[language];
+  const bn = language === 'bn';
   const today = getTodayDateInTimezone(timezone);
 
   const [viewMode, setViewMode] = useState<'daily' | 'weekly' | 'monthly'>('monthly');
@@ -58,16 +69,26 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   const [habitTime, setHabitTime] = useState('07:00');
   const [addingHabit, setAddingHabit] = useState(false);
 
-  const monthDates = useMemo(() => {
+  const { monthDates, leadingEmptySlots, monthLabel } = useMemo(() => {
     const [y, m] = selectedDate.split('-').map(Number);
     const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const firstWeekday = new Date(Date.UTC(y, m - 1, 1)).getUTCDay();
     const pad = (n: number) => String(n).padStart(2, '0');
     const result: string[] = [];
     for (let d = 1; d <= daysInMonth; d++) {
       result.push(`${y}-${pad(m)}-${pad(d)}`);
     }
-    return result;
-  }, [selectedDate]);
+    const label = new Intl.DateTimeFormat(bn ? 'bn-BD' : 'en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(Date.UTC(y, m - 1, 15)));
+    return {
+      monthDates: result,
+      leadingEmptySlots: firstWeekday,
+      monthLabel: label,
+    };
+  }, [selectedDate, bn]);
 
   const weekDates = useMemo(() => {
     return Array.from({ length: 7 }).map((_, i) =>
@@ -86,6 +107,13 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
     (r) => r.due_date === selectedDate
   );
 
+  const shiftMonth = (delta: number) => {
+    const [y, m] = selectedDate.split('-').map(Number);
+    const dt = new Date(Date.UTC(y, m - 1 + delta, 1));
+    const pad = (n: number) => String(n).padStart(2, '0');
+    setSelectedDate(`${dt.getUTCFullYear()}-${pad(dt.getUTCMonth() + 1)}-01`);
+  };
+
   const handleAddHabit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!habitTitle.trim()) return;
@@ -102,17 +130,46 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
     }
   };
 
+  const weekdayHeaders = bn ? WEEKDAYS_BN : WEEKDAYS_EN;
+
   return (
     <div className="space-y-6">
       {/* Interactive Calendar */}
       <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-lg font-bold text-[#000000] flex items-center gap-2">
-            <CalendarDays className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
-            <span>{t.navCalendar}</span>
-          </h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-bold text-[#000000] flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+              <span>{monthLabel}</span>
+            </h2>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Previous month"
+                className="p-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedDate(today)}
+                className="px-2.5 py-1 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+              >
+                {bn ? 'আজ' : 'Today'}
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Next month"
+                className="p-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
+          </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="date"
               aria-label={t.date}
@@ -143,6 +200,17 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
           </div>
         </div>
 
+        {/* Weekday Headers in Monthly View */}
+        {viewMode === 'monthly' && (
+          <div className="hidden sm:grid grid-cols-7 gap-2 text-center text-xs font-bold text-[#4A90E2]">
+            {weekdayHeaders.map((w) => (
+              <div key={w} className="py-1">
+                {w}
+              </div>
+            ))}
+          </div>
+        )}
+
         <div
           className={`grid gap-2 ${
             viewMode === 'daily'
@@ -152,24 +220,46 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
               : 'grid-cols-4 sm:grid-cols-7'
           }`}
         >
+          {viewMode === 'monthly' &&
+            Array.from({ length: leadingEmptySlots }).map((_, idx) => (
+              <div key={`empty-${idx}`} className="hidden sm:block" />
+            ))}
+
           {visibleDates.map((d) => {
             const dayItems = reminders.filter((r) => r.due_date === d);
+            const pendingCount = dayItems.filter((r) => r.status !== 'completed').length;
+            const doneCount = dayItems.filter((r) => r.status === 'completed').length;
             const isSelected = d === selectedDate;
+            const isToday = d === today;
             return (
               <button
                 key={d}
                 type="button"
                 onClick={() => setSelectedDate(d)}
-                className={`p-3 rounded-xl border border-[#4A90E2] text-left cursor-pointer min-h-[76px] flex flex-col justify-between ${
+                className={`p-2.5 rounded-xl text-left cursor-pointer min-h-[72px] flex flex-col justify-between ${
                   isSelected
-                    ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] text-[#000000]'
+                    ? 'border-2 border-[#4A90E2] bg-[#4A90E2] text-[#FFFFFF]'
+                    : isToday
+                    ? 'border-2 border-[#000000] bg-[#FFFFFF] text-[#000000]'
+                    : 'border border-[#4A90E2] bg-[#FFFFFF] text-[#000000]'
                 }`}
               >
-                <span className="text-xs font-mono font-bold">{d.slice(5)}</span>
-                <span className="text-xs font-mono">
-                  {dayItems.length}{' '}
-                  {language === 'bn' ? 'টি' : 'items'}
+                <div className="flex items-center justify-between w-full">
+                  <span className="text-xs font-mono font-bold tabular-nums">
+                    {viewMode === 'monthly' ? d.slice(8, 10) : d.slice(5)}
+                  </span>
+                  {isToday && !isSelected && (
+                    <span className="text-[10px] font-bold text-[#4A90E2]">
+                      {bn ? 'আজ' : 'Today'}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] font-mono tabular-nums">
+                  {pendingCount > 0 || doneCount > 0
+                    ? `${pendingCount}/${dayItems.length}`
+                    : bn
+                    ? '০ টি'
+                    : '0'}
                 </span>
               </button>
             );
@@ -183,7 +273,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
           </h3>
           {selectedDayReminders.length === 0 ? (
             <p className="text-sm text-[#000000]">
-              {language === 'bn'
+              {bn
                 ? 'এই তারিখে কোনো রিমাইন্ডার নেই।'
                 : 'No reminders scheduled for this date.'}
             </p>
@@ -254,7 +344,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
             required
             aria-label={t.addHabit}
             placeholder={
-              language === 'bn'
+              bn
                 ? 'দৈনিক বা সাপ্তাহিক রুটিন লিখুন...'
                 : 'Enter daily/weekly/monthly routine...'
             }
@@ -293,7 +383,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
 
         {habits.length === 0 ? (
           <p className="text-sm text-[#000000]">
-            {language === 'bn'
+            {bn
               ? 'এখনো কোনো অভ্যাস বা রুটিন যোগ করা হয়নি।'
               : 'No routines added yet.'}
           </p>

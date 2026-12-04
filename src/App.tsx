@@ -6,8 +6,11 @@ import type {
   HabitFrequency,
   HabitLog,
   LanguageCode,
+  NotificationDiagnostics,
   NotificationLog,
   NotificationSubscription,
+  OverviewPayload,
+  OverviewSettings,
   PrayerName,
   PrayerSettings,
   PrayerTimeLog,
@@ -36,6 +39,7 @@ import { PrayerView } from './components/PrayerView';
 import { CalendarHabitsView } from './components/CalendarHabitsView';
 import { NotificationCenterView } from './components/NotificationCenterView';
 import { SettingsView } from './components/SettingsView';
+import { AdminOverviewView } from './components/AdminOverviewView';
 import { usePushNotifications } from './hooks/usePushNotifications';
 
 interface DashboardResponse {
@@ -51,6 +55,7 @@ interface DashboardResponse {
   subscriptions: NotificationSubscription[];
   notificationLogs: NotificationLog[];
   capabilities: SystemCapabilities;
+  overview?: OverviewPayload;
 }
 
 interface AuthStatusResponse {
@@ -65,6 +70,16 @@ interface AuthStatusResponse {
   storageMode: 'supabase' | 'local';
 }
 
+const DEFAULT_OVERVIEW_SETTINGS: OverviewSettings = {
+  id: 'default',
+  owner_id: 'default',
+  rotation_interval_seconds: 3,
+  auto_play: true,
+  show_metrics_overlay: true,
+  created_at: '',
+  updated_at: '',
+};
+
 export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
   const [authenticated, setAuthenticated] = useState(false);
@@ -76,19 +91,36 @@ export default function App() {
   const [language, setLanguage] = useState<LanguageCode>('bn');
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [data, setData] = useState<DashboardResponse | null>(null);
+  const [diagnostics, setDiagnostics] = useState<NotificationDiagnostics | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
 
-  const refreshDashboard = useCallback(async (options?: ApiRequestOptions) => {
-    const res = await apiRequest<DashboardResponse>('/api/dashboard', options);
-    setData(res);
-    if (res.appSettings?.language) {
-      setLanguage(res.appSettings.language);
-    } else if (res.profile?.language) {
-      setLanguage(res.profile.language);
+  const refreshDiagnostics = useCallback(async (options?: ApiRequestOptions) => {
+    try {
+      const diag = await apiRequest<NotificationDiagnostics>(
+        '/api/notifications/diagnostics',
+        options
+      );
+      setDiagnostics(diag);
+    } catch {
+      // non-fatal diagnostic fetch
     }
   }, []);
+
+  const refreshDashboard = useCallback(
+    async (options?: ApiRequestOptions) => {
+      const res = await apiRequest<DashboardResponse>('/api/dashboard', options);
+      setData(res);
+      if (res.appSettings?.language) {
+        setLanguage(res.appSettings.language);
+      } else if (res.profile?.language) {
+        setLanguage(res.profile.language);
+      }
+      void refreshDiagnostics(options);
+    },
+    [refreshDiagnostics]
+  );
 
   const push = usePushNotifications(
     data?.capabilities.vapidPublicKey || authStatus?.vapidPublicKey || null,
@@ -207,6 +239,7 @@ export default function App() {
       setMemoryAuthToken(null);
       setAuthenticated(false);
       setData(null);
+      setDiagnostics(null);
       setAuthNotice(message || 'Your session expired. Please sign in again.');
       const sb = getBrowserSupabaseClient(
         authStatus?.supabaseUrl,
@@ -247,6 +280,7 @@ export default function App() {
       } else if (event === 'SIGNED_OUT') {
         setAuthenticated(false);
         setData(null);
+        setDiagnostics(null);
       }
     });
     return () => {
@@ -254,7 +288,7 @@ export default function App() {
     };
   }, [authStatus, authenticated, refreshDashboard]);
 
-  // Listen for Service Worker notification click messages
+  // Listen for Service Worker notification click & incoming push messages
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const handler = async (event: MessageEvent) => {
@@ -263,6 +297,10 @@ export default function App() {
         action?: string;
         reminderId?: string | null;
       };
+      if (msg?.type === 'MYTIME_PUSH_RECEIVED' && authenticated) {
+        void refreshDashboard();
+        return;
+      }
       if (msg?.type === 'MYTIME_NOTIFICATION_CLICK') {
         if (
           msg.action === 'snooze' &&
@@ -320,6 +358,7 @@ export default function App() {
     setMemoryAuthToken(null);
     setAuthenticated(false);
     setData(null);
+    setDiagnostics(null);
     setLoadError(null);
     setLoadErrorCode(null);
     setAuthNotice(null);
@@ -344,6 +383,7 @@ export default function App() {
       loadErrorCode === 'SUPABASE_SCHEMA_MISSING' ||
       loadError.includes('001_initial_schema.sql') ||
       loadError.includes('004_fix_permissions.sql') ||
+      loadError.includes('005_overview_and_notification_fixes.sql') ||
       loadError.includes('permission denied') ||
       loadError.includes('profiles');
     return (
@@ -356,12 +396,12 @@ export default function App() {
           {isSchemaOrPermission && (
             <div className="space-y-2">
               <p className="text-xs font-semibold text-[#000000]">
-                To resolve table permissions and multi-user schema in Supabase:
+                To resolve table permissions and schema in Supabase:
               </p>
               <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#000000]">
                 <li>Open your Supabase Dashboard and go to <strong>SQL Editor</strong>.</li>
                 <li>
-                  Run <code>supabase/migrations/004_fix_permissions.sql</code> (or <code>003_multi_user_support.sql</code>).
+                  Run <code>supabase/migrations/004_fix_permissions.sql</code> and <code>005_overview_and_notification_fixes.sql</code>.
                 </li>
                 <li>
                   Verify that <code>SUPABASE_SERVICE_ROLE_KEY</code> in Vercel is the secret service_role key (not the public anon key).
@@ -414,6 +454,12 @@ export default function App() {
   }
 
   const tz = data.appSettings?.timezone || data.profile?.timezone || 'Asia/Dhaka';
+  const overview = data.overview || {
+    publishedSlides: [],
+    allSlides: [],
+    settings: DEFAULT_OVERVIEW_SETTINGS,
+    canManage: data.profile.role === 'owner',
+  };
 
   const handleSaveReminder = async (payload: {
     id?: string;
@@ -461,16 +507,22 @@ export default function App() {
       ownerName={data.profile.full_name}
       userEmail={data.profile.email}
       userAvatar={data.profile.avatar_url}
+      canManageAdmin={overview.canManage}
     >
       {activeTab === 'dashboard' && (
         <DashboardView
           reminders={data.reminders}
           prayerSettings={data.prayerSettings}
           prayerLogs={data.prayerLogs}
+          habits={data.habits}
+          habitLogs={data.habitLogs}
           notificationLogs={data.notificationLogs}
           subscriptions={data.subscriptions}
           appSettings={data.appSettings}
           capabilities={data.capabilities}
+          overviewSlides={overview.publishedSlides}
+          overviewSettings={overview.settings}
+          canManageOverview={overview.canManage}
           language={language}
           pushPermission={push.permission}
           pushSubEndpoint={push.subEndpoint}
@@ -624,7 +676,11 @@ export default function App() {
           schedules={data.schedules}
           subscriptions={data.subscriptions}
           capabilities={data.capabilities}
+          diagnostics={diagnostics}
           language={language}
+          pushSupported={push.supported}
+          pushSwReady={push.swReady}
+          pushKeyMatches={push.keyMatches}
           pushPermission={push.permission}
           pushSubEndpoint={push.subEndpoint}
           pushBusy={push.busy}
@@ -651,6 +707,30 @@ export default function App() {
               };
             }
           }}
+          onScheduleTestReminder={async () => {
+            try {
+              const res = await apiRequest<{ scheduledAtUtc: string }>(
+                '/api/push/test-scheduled',
+                {
+                  method: 'POST',
+                  body: JSON.stringify({ delaySeconds: 10 }),
+                }
+              );
+              await refreshDashboard();
+              return {
+                ok: true,
+                message:
+                  language === 'bn'
+                    ? `১০ সেকেন্ডের টেস্ট রিমাইন্ডার তৈরি হয়েছে (${res.scheduledAtUtc})।`
+                    : `Test reminder scheduled for ${res.scheduledAtUtc} (+10s).`,
+              };
+            } catch (err) {
+              return {
+                ok: false,
+                error: err instanceof Error ? err.message : 'Schedule failed.',
+              };
+            }
+          }}
           onDispatchNow={async () => {
             await apiRequest('/api/notifications/dispatch-now', {
               method: 'POST',
@@ -672,6 +752,51 @@ export default function App() {
         />
       )}
 
+      {activeTab === 'admin' && (
+        <AdminOverviewView
+          slides={overview.allSlides}
+          settings={overview.settings}
+          diagnostics={diagnostics}
+          language={language}
+          canManage={overview.canManage}
+          onCreateSlide={async (payload) => {
+            await apiRequest('/api/overview/slides', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onUpdateSlide={async (id, payload) => {
+            await apiRequest(`/api/overview/slides/${id}`, {
+              method: 'PATCH',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onDeleteSlide={async (id) => {
+            await apiRequest(`/api/overview/slides/${id}`, {
+              method: 'DELETE',
+            });
+            await refreshDashboard();
+          }}
+          onReorderSlides={async (slideIds) => {
+            await apiRequest('/api/overview/slides/reorder', {
+              method: 'PUT',
+              body: JSON.stringify({ slideIds }),
+            });
+            await refreshDashboard();
+          }}
+          onUpdateSettings={async (payload) => {
+            await apiRequest('/api/overview/settings', {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onNavigate={(tab) => setActiveTab(tab as ActiveTab)}
+        />
+      )}
+
       {activeTab === 'settings' && (
         <SettingsView
           profile={data.profile}
@@ -680,6 +805,8 @@ export default function App() {
           language={language}
           pushPermission={push.permission}
           subEndpoint={push.subEndpoint}
+          canManageAdmin={overview.canManage}
+          onOpenAdmin={() => setActiveTab('admin')}
           onUpdateProfile={async (payload) => {
             await apiRequest('/api/me', {
               method: 'PATCH',

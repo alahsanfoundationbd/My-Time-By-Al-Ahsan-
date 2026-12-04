@@ -35,6 +35,8 @@ interface SettingsViewProps {
   onExportBackup: () => Promise<void>;
   onRestoreBackup: (rawText: string) => Promise<void>;
   onLogout: () => Promise<void>;
+  canManageAdmin?: boolean;
+  onOpenAdmin?: () => void;
 }
 
 const TIMEZONES = [
@@ -59,6 +61,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onExportBackup,
   onRestoreBackup,
   onLogout,
+  canManageAdmin = false,
+  onOpenAdmin,
 }) => {
   const t = TRANSLATIONS[language];
   const { isInstallable, isInstalled, install } = usePWAInstall();
@@ -438,6 +442,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
               {subEndpoint ? 'Subscribed' : 'Not Subscribed'})
             </li>
           </ul>
+
+          {canManageAdmin && onOpenAdmin && (
+            <button
+              type="button"
+              onClick={onOpenAdmin}
+              className="w-full px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+            >
+              {language === 'bn'
+                ? 'অ্যাডমিন ওভারভিউ ম্যানেজমেন্ট খুলুন'
+                : 'Open Admin Overview Management'}
+            </button>
+          )}
 
           <button
             type="button"
