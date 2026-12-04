@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+:root {
+  --mytime-bg: #FFFFFF;
+  --mytime-primary: #4A90E2;
+  --mytime-text: #000000;
+  --mytime-on-primary: #FFFFFF;
+  --mytime-border: #4A90E2;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--mytime-bg);
+    color: var(--mytime-text);
+    font-family: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono,
+  .tabular-nums {
+    font-family: "JetBrains Mono", "Noto Sans Bengali", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--mytime-primary);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

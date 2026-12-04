@@ -1,0 +1,6 @@
+{
+  "name": "MyTime – Smart Reminder & Life Planner",
+  "description": "Personal reminder, Islamic prayer schedule, habit tracker, and Web Push notification platform built with React, TypeScript, Tailwind CSS, Supabase, and Vercel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

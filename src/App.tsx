@@ -1,0 +1,555 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import type {
+  AppSettings,
+  Category,
+  Habit,
+  HabitFrequency,
+  HabitLog,
+  LanguageCode,
+  NotificationLog,
+  NotificationSubscription,
+  PrayerName,
+  PrayerSettings,
+  PrayerTimeLog,
+  Profile,
+  Reminder,
+  ReminderSchedule,
+  SystemCapabilities,
+} from './types/mytime';
+import {
+  apiRequest,
+  getBrowserSupabaseClient,
+  getMemoryAuthToken,
+  setMemoryAuthToken,
+} from './utils/api';
+import { AuthScreen } from './components/AuthScreen';
+import { Layout, type ActiveTab } from './components/Layout';
+import { DashboardView } from './components/DashboardView';
+import { RemindersView } from './components/RemindersView';
+import { ReminderModal } from './components/ReminderModal';
+import { PrayerView } from './components/PrayerView';
+import { CalendarHabitsView } from './components/CalendarHabitsView';
+import { NotificationCenterView } from './components/NotificationCenterView';
+import { SettingsView } from './components/SettingsView';
+import { usePushNotifications } from './hooks/usePushNotifications';
+
+interface DashboardResponse {
+  profile: Profile;
+  appSettings: AppSettings;
+  reminders: Reminder[];
+  schedules: ReminderSchedule[];
+  categories: Category[];
+  prayerSettings: PrayerSettings | null;
+  prayerLogs: PrayerTimeLog[];
+  habits: Habit[];
+  habitLogs: HabitLog[];
+  subscriptions: NotificationSubscription[];
+  notificationLogs: NotificationLog[];
+  capabilities: SystemCapabilities;
+}
+
+interface AuthStatusResponse {
+  supabaseConfigured: boolean;
+  supabaseUrl?: string | null;
+  supabaseAnonKey?: string | null;
+  ownerClaimed: boolean;
+  envOwnerConfigured: boolean;
+  vapidConfigured: boolean;
+  vapidPublicKey: string | null;
+  cronConfigured: boolean;
+  storageMode: 'supabase' | 'local';
+}
+
+export default function App() {
+  const [authStatus, setAuthStatus] = useState<AuthStatusResponse | null>(null);
+  const [authenticated, setAuthenticated] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [language, setLanguage] = useState<LanguageCode>('bn');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [data, setData] = useState<DashboardResponse | null>(null);
+
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingReminder, setEditingReminder] = useState<Reminder | null>(null);
+
+  const refreshDashboard = useCallback(async () => {
+    const res = await apiRequest<DashboardResponse>('/api/dashboard');
+    setData(res);
+    if (res.appSettings?.language) {
+      setLanguage(res.appSettings.language);
+    } else if (res.profile?.language) {
+      setLanguage(res.profile.language);
+    }
+  }, []);
+
+  const push = usePushNotifications(
+    data?.capabilities.vapidPublicKey || authStatus?.vapidPublicKey || null,
+    () => {
+      void refreshDashboard();
+    }
+  );
+
+  // Initial auth bootstrap
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const status = await apiRequest<AuthStatusResponse>('/api/auth/status');
+        if (!active) return;
+        setAuthStatus(status);
+
+        if (status.supabaseConfigured) {
+          const sb = getBrowserSupabaseClient(
+            status.supabaseUrl,
+            status.supabaseAnonKey
+          );
+          if (sb) {
+            const { data: sessionData } = await sb.auth.getSession();
+            if (sessionData.session?.access_token) {
+              setMemoryAuthToken(sessionData.session.access_token);
+              try {
+                await refreshDashboard();
+                if (active) setAuthenticated(true);
+              } catch {
+                // Stale/expired Supabase session: clear and prompt fresh Owner login
+                setMemoryAuthToken(null);
+                await sb.auth.signOut().catch(() => {});
+              }
+            }
+          }
+        } else if (getMemoryAuthToken()) {
+          try {
+            await refreshDashboard();
+            if (active) setAuthenticated(true);
+          } catch {
+            setMemoryAuthToken(null);
+          }
+        }
+      } catch (err) {
+        if (active) {
+          setLoadError(
+            err instanceof Error ? err.message : 'Unable to reach MyTime server.'
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshDashboard]);
+
+  // Listen for Service Worker notification click messages
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const handler = async (event: MessageEvent) => {
+      const msg = event.data as {
+        type?: string;
+        action?: string;
+        reminderId?: string | null;
+      };
+      if (msg?.type === 'MYTIME_NOTIFICATION_CLICK') {
+        if (msg.action === 'snooze' && msg.reminderId && authenticated) {
+          await apiRequest(`/api/reminders/${msg.reminderId}/snooze`, {
+            method: 'POST',
+            body: JSON.stringify({ minutes: 10 }),
+          });
+          await refreshDashboard();
+        } else {
+          setActiveTab('reminders');
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', handler);
+    return () => navigator.serviceWorker.removeEventListener('message', handler);
+  }, [authenticated, refreshDashboard]);
+
+  const handleAuthenticated = async () => {
+    try {
+      await refreshDashboard();
+      setAuthenticated(true);
+    } catch (err) {
+      setMemoryAuthToken(null);
+      setAuthenticated(false);
+      throw err;
+    }
+  };
+
+  const handleLogout = async () => {
+    const sb = getBrowserSupabaseClient(
+      authStatus?.supabaseUrl,
+      authStatus?.supabaseAnonKey
+    );
+    if (sb) await sb.auth.signOut();
+    await apiRequest('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    setMemoryAuthToken(null);
+    setAuthenticated(false);
+    setData(null);
+    const status = await apiRequest<AuthStatusResponse>('/api/auth/status');
+    setAuthStatus(status);
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
+        <div className="border border-[#4A90E2] rounded-2xl px-8 py-6 text-sm font-semibold">
+          MyTime Loading...
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
+        <div className="max-w-md border-2 border-[#4A90E2] rounded-2xl p-6 space-y-4">
+          <h1 className="text-lg font-bold text-[#000000]">Connection Error</h1>
+          <p className="text-sm text-[#000000]">{loadError}</p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+          >
+            Reload
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!authenticated || !data || !authStatus) {
+    return (
+      <AuthScreen
+        authStatus={
+          authStatus || {
+            supabaseConfigured: false,
+            ownerClaimed: false,
+            envOwnerConfigured: false,
+          }
+        }
+        language={language}
+        onLanguageChange={setLanguage}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
+  }
+
+  const tz = data.appSettings?.timezone || data.profile?.timezone || 'Asia/Dhaka';
+
+  const handleSaveReminder = async (payload: {
+    id?: string;
+    title: string;
+    description: string;
+    due_date: string;
+    due_time: string;
+    timezone: string;
+    category_name: string;
+    priority: 'low' | 'medium' | 'high';
+    repeat_type: 'none' | 'daily' | 'weekly' | 'monthly' | 'yearly' | 'custom';
+    repeat_interval: number;
+    repeat_unit: 'days' | 'weeks' | 'months' | 'years';
+    repeat_weekdays: number[];
+    advance_minutes: number[];
+    sound_preference: 'default' | 'chime' | 'bell' | 'silent';
+    is_enabled: boolean;
+    recovery_policy: 'send_within_window' | 'skip_if_stale' | 'reschedule_next';
+  }) => {
+    if (payload.id) {
+      const { id, ...rest } = payload;
+      await apiRequest(`/api/reminders/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(rest),
+      });
+    } else {
+      await apiRequest('/api/reminders', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      });
+    }
+    await refreshDashboard();
+  };
+
+  return (
+    <Layout
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onNewReminder={() => {
+        setEditingReminder(null);
+        setModalOpen(true);
+      }}
+      onLogout={handleLogout}
+      language={language}
+      ownerName={data.profile.full_name}
+    >
+      {activeTab === 'dashboard' && (
+        <DashboardView
+          reminders={data.reminders}
+          prayerSettings={data.prayerSettings}
+          prayerLogs={data.prayerLogs}
+          notificationLogs={data.notificationLogs}
+          subscriptions={data.subscriptions}
+          appSettings={data.appSettings}
+          capabilities={data.capabilities}
+          language={language}
+          pushPermission={push.permission}
+          pushSubEndpoint={push.subEndpoint}
+          pushBusy={push.busy}
+          pushError={push.error}
+          onEnablePush={() => {
+            void push.enableAndSubscribe();
+          }}
+          onQuickAdd={async (p) => {
+            await apiRequest('/api/reminders', {
+              method: 'POST',
+              body: JSON.stringify({
+                ...p,
+                timezone: tz,
+                priority: data.appSettings?.default_priority || 'medium',
+                advance_minutes:
+                  (data.appSettings?.default_advance_minutes ?? 10) > 0
+                    ? [0, data.appSettings?.default_advance_minutes ?? 10]
+                    : [0],
+                sound_preference: data.appSettings?.default_sound || 'default',
+              }),
+            });
+            await refreshDashboard();
+          }}
+          onCompleteReminder={async (id) => {
+            await apiRequest(`/api/reminders/${id}/complete`, { method: 'POST' });
+            await refreshDashboard();
+          }}
+          onNavigate={setActiveTab}
+          onEditReminder={(r) => {
+            setEditingReminder(r);
+            setModalOpen(true);
+          }}
+        />
+      )}
+
+      {activeTab === 'reminders' && (
+        <RemindersView
+          reminders={data.reminders}
+          language={language}
+          onNewReminder={() => {
+            setEditingReminder(null);
+            setModalOpen(true);
+          }}
+          onEditReminder={(r) => {
+            setEditingReminder(r);
+            setModalOpen(true);
+          }}
+          onCompleteReminder={async (id) => {
+            await apiRequest(`/api/reminders/${id}/complete`, { method: 'POST' });
+            await refreshDashboard();
+          }}
+          onSnoozeReminder={async (id, minutes) => {
+            await apiRequest(`/api/reminders/${id}/snooze`, {
+              method: 'POST',
+              body: JSON.stringify({ minutes }),
+            });
+            await refreshDashboard();
+          }}
+          onToggleEnabled={async (r) => {
+            await apiRequest(`/api/reminders/${r.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ is_enabled: !r.is_enabled }),
+            });
+            await refreshDashboard();
+          }}
+          onDeleteReminder={async (id) => {
+            await apiRequest(`/api/reminders/${id}`, { method: 'DELETE' });
+            await refreshDashboard();
+          }}
+        />
+      )}
+
+      {activeTab === 'prayer' && (
+        <PrayerView
+          prayerSettings={data.prayerSettings}
+          prayerLogs={data.prayerLogs}
+          timezone={tz}
+          language={language}
+          onSaveSettings={async (payload) => {
+            await apiRequest('/api/prayers/settings', {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onTogglePrayer={async (payload: {
+            prayer_date: string;
+            prayer_name: PrayerName;
+            completed: boolean;
+          }) => {
+            await apiRequest('/api/prayers/toggle', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+        />
+      )}
+
+      {activeTab === 'calendar' && (
+        <CalendarHabitsView
+          reminders={data.reminders}
+          habits={data.habits}
+          habitLogs={data.habitLogs}
+          timezone={tz}
+          language={language}
+          onEditReminder={(r) => {
+            setEditingReminder(r);
+            setModalOpen(true);
+          }}
+          onCompleteReminder={async (id) => {
+            await apiRequest(`/api/reminders/${id}/complete`, { method: 'POST' });
+            await refreshDashboard();
+          }}
+          onDeleteReminder={async (id) => {
+            await apiRequest(`/api/reminders/${id}`, { method: 'DELETE' });
+            await refreshDashboard();
+          }}
+          onCreateHabit={async (payload: {
+            title: string;
+            frequency: HabitFrequency;
+            target_time: string | null;
+          }) => {
+            await apiRequest('/api/habits', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onDeleteHabit={async (id) => {
+            await apiRequest(`/api/habits/${id}`, { method: 'DELETE' });
+            await refreshDashboard();
+          }}
+          onToggleHabit={async (payload) => {
+            await apiRequest(`/api/habits/${payload.habitId}/toggle`, {
+              method: 'POST',
+              body: JSON.stringify({
+                log_date: payload.log_date,
+                completed: payload.completed,
+              }),
+            });
+            await refreshDashboard();
+          }}
+        />
+      )}
+
+      {activeTab === 'notifications' && (
+        <NotificationCenterView
+          logs={data.notificationLogs}
+          schedules={data.schedules}
+          subscriptions={data.subscriptions}
+          capabilities={data.capabilities}
+          language={language}
+          pushPermission={push.permission}
+          pushSubEndpoint={push.subEndpoint}
+          pushBusy={push.busy}
+          pushError={push.error}
+          onEnablePush={() => {
+            void push.enableAndSubscribe();
+          }}
+          onUnsubscribePush={() => {
+            void push.unsubscribe();
+          }}
+          onSendTestPush={async () => {
+            try {
+              const res = await apiRequest<{ ok: boolean; error?: string }>(
+                '/api/push/test',
+                { method: 'POST' }
+              );
+              await refreshDashboard();
+              return res;
+            } catch (err) {
+              await refreshDashboard();
+              return {
+                ok: false,
+                error: err instanceof Error ? err.message : 'Test failed.',
+              };
+            }
+          }}
+          onDispatchNow={async () => {
+            await apiRequest('/api/notifications/dispatch-now', {
+              method: 'POST',
+            });
+            await refreshDashboard();
+          }}
+          onRetrySchedule={async (scheduleId) => {
+            await apiRequest(`/api/notifications/retry/${scheduleId}`, {
+              method: 'POST',
+            });
+            await refreshDashboard();
+          }}
+          onClearHistory={async () => {
+            await apiRequest('/api/notifications/history', {
+              method: 'DELETE',
+            });
+            await refreshDashboard();
+          }}
+        />
+      )}
+
+      {activeTab === 'settings' && (
+        <SettingsView
+          profile={data.profile}
+          appSettings={data.appSettings}
+          capabilities={data.capabilities}
+          language={language}
+          pushPermission={push.permission}
+          subEndpoint={push.subEndpoint}
+          onUpdateProfile={async (payload) => {
+            await apiRequest('/api/me', {
+              method: 'PATCH',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onUpdateSettings={async (payload) => {
+            await apiRequest('/api/settings', {
+              method: 'PUT',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onExportBackup={async () => {
+            const payload = await apiRequest<unknown>('/api/backup/export');
+            const blob = new Blob([JSON.stringify(payload, null, 2)], {
+              type: 'application/json',
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `mytime-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            URL.revokeObjectURL(url);
+          }}
+          onRestoreBackup={async (rawText) => {
+            await apiRequest('/api/backup/restore', {
+              method: 'POST',
+              body: JSON.stringify({ raw: rawText }),
+            });
+            await refreshDashboard();
+          }}
+          onLogout={handleLogout}
+        />
+      )}
+
+      <ReminderModal
+        isOpen={modalOpen}
+        initialReminder={editingReminder}
+        categories={data.categories}
+        defaultTimezone={tz}
+        defaultAdvanceMinutes={data.appSettings?.default_advance_minutes ?? 10}
+        defaultPriority={data.appSettings?.default_priority || 'medium'}
+        defaultSound={data.appSettings?.default_sound || 'default'}
+        language={language}
+        onClose={() => setModalOpen(false)}
+        onSave={handleSaveReminder}
+      />
+    </Layout>
+  );
+}

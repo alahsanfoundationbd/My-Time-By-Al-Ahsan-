@@ -1,0 +1,252 @@
+import React, { useState } from 'react';
+import {
+  Bell,
+  CalendarDays,
+  Clock,
+  Download,
+  LayoutDashboard,
+  ListChecks,
+  LogOut,
+  Moon,
+  Plus,
+  Settings,
+  WifiOff,
+} from 'lucide-react';
+import type { LanguageCode } from '../types/mytime';
+import { TRANSLATIONS } from '../i18n/translations';
+import { usePWAInstall } from '../hooks/usePWAInstall';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+
+export type ActiveTab =
+  | 'dashboard'
+  | 'reminders'
+  | 'prayer'
+  | 'calendar'
+  | 'notifications'
+  | 'settings';
+
+interface LayoutProps {
+  activeTab: ActiveTab;
+  onTabChange: (tab: ActiveTab) => void;
+  onNewReminder: () => void;
+  onLogout: () => void;
+  language: LanguageCode;
+  ownerName: string;
+  children: React.ReactNode;
+}
+
+export const Layout: React.FC<LayoutProps> = ({
+  activeTab,
+  onTabChange,
+  onNewReminder,
+  onLogout,
+  language,
+  ownerName,
+  children,
+}) => {
+  const t = TRANSLATIONS[language];
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const isOnline = useOnlineStatus();
+  const [showIosGuide, setShowIosGuide] = useState(false);
+
+  const navItems: Array<{
+    id: ActiveTab;
+    label: string;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { id: 'dashboard', label: t.navDashboard, shortLabel: language === 'bn' ? 'হোম' : 'Home', icon: LayoutDashboard },
+    { id: 'reminders', label: t.navReminders, shortLabel: t.navReminders, icon: ListChecks },
+    { id: 'prayer', label: t.navPrayer, shortLabel: language === 'bn' ? 'নামাজ' : 'Prayer', icon: Moon },
+    { id: 'calendar', label: t.navCalendar, shortLabel: language === 'bn' ? 'ক্যালেন্ডার' : 'Calendar', icon: CalendarDays },
+    { id: 'notifications', label: t.navNotifications, shortLabel: language === 'bn' ? 'অ্যালার্ট' : 'Alerts', icon: Bell },
+    { id: 'settings', label: t.navSettings, shortLabel: t.navSettings, icon: Settings },
+  ];
+
+  const mobileTabs = navItems.slice(0, 5);
+
+  return (
+    <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col lg:flex-row">
+      {/* Desktop Left Sidebar */}
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col lg:fixed lg:inset-y-0 border-r border-[#4A90E2] bg-[#FFFFFF] p-5 justify-between">
+        <div>
+          <div className="flex items-center gap-3 pb-5 mb-5 border-b border-[#4A90E2]">
+            <Clock className="w-7 h-7 text-[#4A90E2] shrink-0" aria-hidden="true" />
+            <span className="text-xl font-bold text-[#000000] whitespace-nowrap">
+              {t.appName}
+            </span>
+          </div>
+
+          <nav aria-label="Primary Navigation" className="space-y-1.5">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onTabChange(item.id)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                    isActive
+                      ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                      : 'bg-[#FFFFFF] text-[#000000] border border-transparent hover:border-[#4A90E2]'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 shrink-0 ${
+                      isActive ? 'text-[#FFFFFF]' : 'text-[#4A90E2]'
+                    }`}
+                  />
+                  <span className="truncate">{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="pt-4 border-t border-[#4A90E2] space-y-3">
+          <div className="text-xs text-[#000000] truncate">{ownerName}</div>
+          <button
+            type="button"
+            onClick={onLogout}
+            className="w-full flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-medium cursor-pointer"
+          >
+            <LogOut className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <span>{t.logout}</span>
+          </button>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen">
+        {/* Top Header Bar (Strict 3-zone contract & compact height for mobile <= 15% cap) */}
+        <header className="sticky top-0 z-30 h-14 bg-[#FFFFFF] border-b border-[#4A90E2] px-4 lg:px-8 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Clock className="w-5 h-5 text-[#4A90E2] lg:hidden shrink-0" aria-hidden="true" />
+            <span className="text-base font-bold text-[#000000] truncate">
+              {navItems.find((n) => n.id === activeTab)?.label || t.appName}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {!isInstalled && isInstallable && (
+              <button
+                type="button"
+                onClick={install}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                <span>{t.installApp}</span>
+              </button>
+            )}
+
+            {!isInstalled && !isInstallable && isIOS && (
+              <button
+                type="button"
+                onClick={() => setShowIosGuide(true)}
+                className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer whitespace-nowrap"
+              >
+                <Download className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                <span>{t.installApp}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onNewReminder}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs lg:text-sm font-semibold cursor-pointer whitespace-nowrap min-h-[40px]"
+            >
+              <Plus className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
+              <span>{t.newReminder}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onTabChange('settings')}
+              aria-label={t.navSettings}
+              className="lg:hidden p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] min-h-[40px] min-w-[40px] flex items-center justify-center"
+            >
+              <Settings className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        {!isOnline && (
+          <div
+            role="status"
+            className="bg-[#4A90E2] text-[#FFFFFF] px-4 py-2 text-xs font-semibold flex items-center justify-center gap-2"
+          >
+            <WifiOff className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />
+            <span>{t.offlineNotice}</span>
+          </div>
+        )}
+
+        <main className="flex-1 p-4 lg:p-8 pb-24 lg:pb-10 max-w-7xl w-full mx-auto">
+          {children}
+        </main>
+      </div>
+
+      {/* Mobile Fixed Bottom Navigation Bar (56px height + 56px header = 112px <= 15% of 844px) */}
+      <nav
+        aria-label="Mobile Bottom Navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FFFFFF] border-t border-[#4A90E2] grid grid-cols-5"
+      >
+        {mobileTabs.map((item) => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onTabChange(item.id)}
+              aria-label={item.label}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
+                isActive
+                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                  : 'bg-[#FFFFFF] text-[#000000]'
+              }`}
+            >
+              <Icon
+                className={`w-4 h-4 ${
+                  isActive ? 'text-[#FFFFFF]' : 'text-[#4A90E2]'
+                }`}
+              />
+              <span className="truncate max-w-[72px]">{item.shortLabel}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* iOS Safari Install Guide Modal */}
+      {showIosGuide && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-[#FFFFFF]/90 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-sm border-2 border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 space-y-4">
+            <h2 className="text-lg font-bold text-[#000000]">
+              {t.pwaInstallGuide}
+            </h2>
+            <p className="text-sm text-[#000000] leading-relaxed">
+              1. Safari-এর নিচের Share আইকনে ট্যাপ করুন।
+              <br />
+              2. স্ক্রল করে &quot;Add to Home Screen&quot; নির্বাচন করুন।
+              <br />
+              3. হোম স্ক্রিন থেকে অ্যাপটি খুলে Push Notification চালু করুন।
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowIosGuide(false)}
+              className="w-full py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+            >
+              {t.cancel}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
