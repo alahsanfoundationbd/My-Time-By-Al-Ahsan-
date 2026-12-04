@@ -5,6 +5,14 @@ import {
 } from '../../src/server/dispatcher';
 
 export default async function handler(req: Request, res: Response) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+
+  if (req.method && req.method !== 'GET' && req.method !== 'POST') {
+    res.status(405).json({ error: 'Method not allowed. Use GET or POST.' });
+    return;
+  }
+
   if (!process.env.CRON_SECRET) {
     res.status(503).json({
       error: 'CRON_SECRET is not configured in environment variables.',
