@@ -634,8 +634,12 @@ export function createApiRouter(): express.Router {
           hlErr ||
           subErr ||
           logErr ||
-          asErr ||
-          taskErr;
+          asErr;
+        if (taskErr) {
+          // Tasks are an additive module: never block the dashboard when the
+          // tasks table has not been migrated yet.
+          console.warn('[MyTime Dashboard] Tasks query failed:', taskErr.message);
+        }
         if (firstErr) {
           if (isSchemaOrPermissionError(firstErr)) {
             throw new SupabaseSchemaMissingError(
