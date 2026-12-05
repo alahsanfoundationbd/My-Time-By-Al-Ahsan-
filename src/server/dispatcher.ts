@@ -438,16 +438,31 @@ async function runSupabaseDispatcher(
   };
 
   // Atomic FOR UPDATE SKIP LOCKED claim via Postgres RPC
-  const { data: claimedRows, error: claimError } = await admin.rpc(
+  // Owner-scoped claims only lock that owner's rows, so a manual "dispatch now"
+  // never leaves other users' schedules stuck in Processing.
+  const claimArgs: Record<string, unknown> = { p_now: nowIso, p_limit: 50 };
+  if (ownerIdFilter) claimArgs.p_owner = ownerIdFilter;
+  let { data: claimedRows, error: claimError } = await admin.rpc(
     'claim_due_notifications',
-    { p_now: nowIso, p_limit: 50 }
+    claimArgs
   );
+  let ownerScopedClaim = Boolean(ownerIdFilter);
+  if (claimError && ownerIdFilter && /p_owner|function/i.test(claimError.message)) {
+    // Migration 006 not applied yet: fall back to the legacy global claim.
+    ownerScopedClaim = false;
+    ({ data: claimedRows, error: claimError } = await admin.rpc(
+      'claim_due_notifications',
+      { p_now: nowIso, p_limit: 50 }
+    ));
+  }
   if (claimError) {
     throw new Error(`Atomic claim RPC failed: ${claimError.message}`);
   }
 
   const schedules = (claimedRows || []) as ReminderSchedule[];
-  const filtered = ownerIdFilter
+  // With the legacy global claim every claimed row is due, so deliver them all
+  // rather than leaving other owners' rows stuck in Processing.
+  const filtered = ownerScopedClaim
     ? schedules.filter((s) => s.owner_id === ownerIdFilter)
     : schedules;
   summary.claimedCount = filtered.length;
@@ -560,6 +575,8 @@ async function runSupabaseDispatcher(
         .update({
           status: 'Failed',
           retry_count: sch.retry_count + 1,
+          // updated_at drives the retry backoff in claim_due_notifications
+          updated_at: new Date().toISOString(),
           last_error: msg,
         })
         .eq('id', sch.id);
@@ -675,6 +692,8 @@ async function runSupabaseDispatcher(
         .update({
           status: 'Failed',
           retry_count: sch.retry_count + 1,
+          // updated_at drives the retry backoff in claim_due_notifications
+          updated_at: new Date().toISOString(),
           last_error: lastError,
         })
         .eq('id', sch.id);

@@ -18,6 +18,7 @@ import type {
   Reminder,
   ReminderSchedule,
   SystemCapabilities,
+  Task,
 } from './types/mytime';
 import {
   ApiError,
@@ -41,6 +42,27 @@ import { NotificationCenterView } from './components/NotificationCenterView';
 import { SettingsView } from './components/SettingsView';
 import { AdminOverviewView } from './components/AdminOverviewView';
 import { usePushNotifications } from './hooks/usePushNotifications';
+import { TasksView, type TaskFormPayload } from './components/TasksView';
+import { AnalyticsView } from './components/AnalyticsView';
+import { AdminControlCenter } from './components/AdminControlCenter';
+
+const ROUTABLE_TABS: ActiveTab[] = [
+  'dashboard',
+  'reminders',
+  'tasks',
+  'prayer',
+  'calendar',
+  'notifications',
+  'analytics',
+  'settings',
+  'admin',
+];
+
+/** Maps a path like "/reminders" (used in push payloads) to an in-app tab. */
+function tabFromPath(pathname: string): ActiveTab | null {
+  const seg = pathname.replace(/^\/+/, '').split('/')[0];
+  return (ROUTABLE_TABS as string[]).includes(seg) ? (seg as ActiveTab) : null;
+}
 
 interface DashboardResponse {
   profile: Profile;
@@ -56,6 +78,8 @@ interface DashboardResponse {
   notificationLogs: NotificationLog[];
   capabilities: SystemCapabilities;
   overview?: OverviewPayload;
+  tasks?: Task[];
+  tasksAvailable?: boolean;
 }
 
 interface AuthStatusResponse {
@@ -89,7 +113,19 @@ export default function App() {
   const [authNotice, setAuthNotice] = useState<string | null>(null);
 
   const [language, setLanguage] = useState<LanguageCode>('bn');
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [activeTab, setActiveTabState] = useState<ActiveTab>(() =>
+    typeof window !== 'undefined' ? tabFromPath(window.location.pathname) || 'dashboard' : 'dashboard'
+  );
+  const setActiveTab = useCallback((requested: ActiveTab) => {
+    const tab: ActiveTab = ROUTABLE_TABS.includes(requested) ? requested : 'dashboard';
+    setActiveTabState(tab);
+    if (typeof window !== 'undefined') {
+      const target = tab === 'dashboard' ? '/' : `/${tab}`;
+      if (window.location.pathname !== target) {
+        window.history.replaceState(null, '', target);
+      }
+    }
+  }, []);
   const [data, setData] = useState<DashboardResponse | null>(null);
   const [diagnostics, setDiagnostics] = useState<NotificationDiagnostics | null>(null);
 
@@ -321,13 +357,35 @@ export default function App() {
             );
           }
         } else {
-          setActiveTab('reminders');
+          const urlPath = typeof (msg as { url?: string }).url === 'string' ? (msg as { url?: string }).url! : '/reminders';
+          setActiveTab(tabFromPath(urlPath.split('?')[0]) || 'reminders');
         }
       }
     };
     navigator.serviceWorker.addEventListener('message', handler);
     return () => navigator.serviceWorker.removeEventListener('message', handler);
-  }, [authenticated, refreshDashboard]);
+  }, [authenticated, refreshDashboard, setActiveTab]);
+
+  // App opened from a notification "Snooze" action while closed: /?action=snooze&reminderId=...
+  useEffect(() => {
+    if (!authenticated || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const reminderId = params.get('reminderId');
+    if (params.get('action') !== 'snooze' || !reminderId) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    void (async () => {
+      try {
+        await apiRequest(`/api/reminders/${encodeURIComponent(reminderId)}/snooze`, {
+          method: 'POST',
+          body: JSON.stringify({ minutes: 10 }),
+        });
+        await refreshDashboard();
+        setActiveTab('reminders');
+      } catch (err) {
+        console.warn('[MyTime] Snooze from notification failed:', err instanceof Error ? err.message : err);
+      }
+    })();
+  }, [authenticated, refreshDashboard, setActiveTab]);
 
   const handleAuthenticated = async () => {
     try {
@@ -465,6 +523,7 @@ export default function App() {
     id?: string;
     title: string;
     description: string;
+    notes?: string;
     due_date: string;
     due_time: string;
     timezone: string;
@@ -494,6 +553,33 @@ export default function App() {
     await refreshDashboard();
   };
 
+  const tasks = data.tasks || [];
+  const activeReminders = data.reminders.filter((r) => !r.archived_at);
+  const tasksAvailable = data.tasksAvailable !== false;
+
+  const createTask = async (payload: Partial<TaskFormPayload> & { title: string }) => {
+    await apiRequest('/api/tasks', { method: 'POST', body: JSON.stringify(payload) });
+    await refreshDashboard();
+  };
+  const updateTask = async (id: string, patch: Partial<TaskFormPayload> & { archived?: boolean }) => {
+    await apiRequest(`/api/tasks/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+    await refreshDashboard();
+  };
+  const deleteTask = async (id: string) => {
+    await apiRequest(`/api/tasks/${id}`, { method: 'DELETE' });
+    await refreshDashboard();
+  };
+  const sendSelfTest = async (): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const res = await apiRequest<{ ok: boolean; error?: string }>('/api/push/test', { method: 'POST' });
+      await refreshDashboard();
+      return res;
+    } catch (err) {
+      await refreshDashboard();
+      return { ok: false, error: err instanceof Error ? err.message : 'Test failed.' };
+    }
+  };
+
   return (
     <Layout
       activeTab={activeTab}
@@ -511,7 +597,7 @@ export default function App() {
     >
       {activeTab === 'dashboard' && (
         <DashboardView
-          reminders={data.reminders}
+          reminders={activeReminders}
           prayerSettings={data.prayerSettings}
           prayerLogs={data.prayerLogs}
           habits={data.habits}
@@ -556,12 +642,46 @@ export default function App() {
             setEditingReminder(r);
             setModalOpen(true);
           }}
+          tasks={tasks}
+          tasksAvailable={tasksAvailable}
+          onQuickAddTask={async (p) => createTask(p)}
+          onToggleTask={async (task) => updateTask(task.id, { status: task.status === 'done' ? 'todo' : 'done' })}
+        />
+      )}
+
+      {activeTab === 'tasks' && (
+        <TasksView
+          tasks={tasks}
+          tasksAvailable={tasksAvailable}
+          categories={data.categories.map((c) => c.name)}
+          timezone={tz}
+          language={language}
+          onCreate={createTask}
+          onUpdate={updateTask}
+          onDelete={deleteTask}
+        />
+      )}
+
+      {activeTab === 'analytics' && (
+        <AnalyticsView
+          reminders={data.reminders}
+          tasks={tasks}
+          notificationLogs={data.notificationLogs}
+          timezone={tz}
+          language={language}
         />
       )}
 
       {activeTab === 'reminders' && (
         <RemindersView
           reminders={data.reminders}
+          onArchiveReminder={async (id, archived) => {
+            await apiRequest(`/api/reminders/${id}/archive`, {
+              method: 'POST',
+              body: JSON.stringify({ archived }),
+            });
+            await refreshDashboard();
+          }}
           language={language}
           onNewReminder={() => {
             setEditingReminder(null);
@@ -625,7 +745,7 @@ export default function App() {
 
       {activeTab === 'calendar' && (
         <CalendarHabitsView
-          reminders={data.reminders}
+          reminders={activeReminders}
           habits={data.habits}
           habitLogs={data.habitLogs}
           timezone={tz}
@@ -737,7 +857,7 @@ export default function App() {
             });
             await refreshDashboard();
           }}
-          onRetrySchedule={async (scheduleId) => {
+          onRetrySchedule={async (scheduleId: string) => {
             await apiRequest(`/api/notifications/retry/${scheduleId}`, {
               method: 'POST',
             });
@@ -795,6 +915,17 @@ export default function App() {
           }}
           onNavigate={(tab) => setActiveTab(tab as ActiveTab)}
         />
+      )}
+
+      {activeTab === 'admin' && overview.canManage && (
+        <div className="mt-6">
+          <AdminControlCenter
+            settings={overview.settings}
+            language={language}
+            onSettingsSaved={() => refreshDashboard()}
+            onSendSelfTest={sendSelfTest}
+          />
+        </div>
       )}
 
       {activeTab === 'settings' && (

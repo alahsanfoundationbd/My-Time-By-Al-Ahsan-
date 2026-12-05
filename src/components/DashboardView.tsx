@@ -8,6 +8,8 @@ import {
   Calendar,
   CheckCircle2,
   Clock,
+  ListTodo,
+  Megaphone,
   Moon,
   Plus,
 } from 'lucide-react';
@@ -25,6 +27,7 @@ import type {
   PrayerTimeLog,
   Reminder,
   SystemCapabilities,
+  Task,
 } from '../types/mytime';
 import {
   TRANSLATIONS,
@@ -37,6 +40,7 @@ import {
 } from '../utils/timezone';
 import type { ActiveTab } from './Layout';
 import { OverviewSlider } from './OverviewSlider';
+import { computeTaskStats, isTaskOverdue, resolveWidgetOrder } from '../utils/productivity';
 
 interface DashboardViewProps {
   reminders: Reminder[];
@@ -65,6 +69,10 @@ interface DashboardViewProps {
   onCompleteReminder: (id: string) => Promise<void>;
   onNavigate: (tab: ActiveTab) => void;
   onEditReminder: (r: Reminder) => void;
+  tasks: Task[];
+  tasksAvailable: boolean;
+  onQuickAddTask: (payload: { title: string; due_date: string | null }) => Promise<void>;
+  onToggleTask: (task: Task) => Promise<void>;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
@@ -90,6 +98,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   onCompleteReminder,
   onNavigate,
   onEditReminder,
+  tasks,
+  tasksAvailable,
+  onQuickAddTask,
+  onToggleTask,
 }) => {
   const t = TRANSLATIONS[language];
   const bn = language === 'bn';
@@ -100,6 +112,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [quickTime, setQuickTime] = useState('18:00');
   const [adding, setAdding] = useState(false);
   const [quickErr, setQuickErr] = useState<string | null>(null);
+  const [taskTitle, setTaskTitle] = useState('');
+  const [taskBusy, setTaskBusy] = useState(false);
+  const [taskErr, setTaskErr] = useState<string | null>(null);
   const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
 
   useEffect(() => {
@@ -360,10 +375,116 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (progressPct / 100) * circumference;
 
-  return (
-    <div className="space-y-6">
-      {/* Dynamic Admin-Controlled Overview Slider */}
-      <OverviewSlider
+  const taskStats = computeTaskStats(tasks, todayStr);
+  const todaysTasks = tasks
+    .filter((t) => !t.archived_at && t.status !== 'done' && (t.due_date === todayStr || isTaskOverdue(t, todayStr) || t.is_important))
+    .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+    .slice(0, 6);
+
+  const handleQuickTask = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!taskTitle.trim()) return;
+    setTaskBusy(true);
+    setTaskErr(null);
+    try {
+      await onQuickAddTask({ title: taskTitle.trim(), due_date: todayStr });
+      setTaskTitle('');
+    } catch (err) {
+      setTaskErr(err instanceof Error ? err.message : bn ? 'টাস্ক যোগ করা যায়নি।' : 'Could not add task.');
+    } finally {
+      setTaskBusy(false);
+    }
+  };
+
+  const tasksWidget = (
+    <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4" aria-labelledby="dash-tasks-title">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="dash-tasks-title" className="text-base font-bold text-[#000000] flex items-center gap-2">
+          <ListTodo className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+          {bn ? 'আজকের টাস্ক' : "Today's Tasks"}
+        </h2>
+        <button
+          type="button"
+          onClick={() => onNavigate('tasks')}
+          className="text-xs font-semibold text-[#4A90E2] underline cursor-pointer"
+        >
+          {bn ? 'সব টাস্ক দেখুন' : 'View all tasks'}
+        </button>
+      </div>
+      {!tasksAvailable ? (
+        <p className="text-sm text-[#000000]">
+          {bn ? 'টাস্ক ফিচার চালু করতে ডাটাবেস মাইগ্রেশন 006 প্রয়োজন।' : 'Tasks need database migration 006.'}
+        </p>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {[
+              { label: bn ? 'মোট' : 'Total', value: taskStats.total },
+              { label: bn ? 'সম্পন্ন' : 'Done', value: taskStats.done },
+              { label: bn ? 'বাকি' : 'Pending', value: taskStats.pending },
+              { label: bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue', value: taskStats.overdue },
+            ].map((m) => (
+              <div key={m.label} className="rounded-xl border border-[#4A90E2] px-3 py-2">
+                <div className="text-xs text-[#000000]">{m.label}</div>
+                <div className="text-xl font-bold text-[#000000]">{m.value}</div>
+              </div>
+            ))}
+          </div>
+          <form onSubmit={handleQuickTask} className="flex gap-2">
+            <label htmlFor="dash-quick-task" className="sr-only">{bn ? 'নতুন টাস্ক' : 'New task'}</label>
+            <input
+              id="dash-quick-task"
+              value={taskTitle}
+              onChange={(e) => setTaskTitle(e.target.value)}
+              placeholder={bn ? 'দ্রুত টাস্ক যোগ করুন (আজকের জন্য)' : 'Quick add task (due today)'}
+              maxLength={300}
+              className="flex-1 min-w-0 rounded-xl border border-[#4A90E2] px-3 py-2 text-sm text-[#000000] bg-[#FFFFFF]"
+            />
+            <button
+              type="submit"
+              disabled={taskBusy || !taskTitle.trim()}
+              className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold disabled:opacity-50 cursor-pointer flex items-center gap-1"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              {taskBusy ? '...' : bn ? 'যোগ' : 'Add'}
+            </button>
+          </form>
+          {taskErr && <p role="alert" className="text-xs font-semibold text-[#000000]">{taskErr}</p>}
+          {todaysTasks.length === 0 ? (
+            <p className="text-sm text-[#000000]">{bn ? 'আজকের জন্য কোনো বাকি টাস্ক নেই।' : 'No pending tasks for today.'}</p>
+          ) : (
+            <ul className="space-y-2">
+              {todaysTasks.map((task) => (
+                <li key={task.id} className="flex items-center gap-3 rounded-xl border border-[#4A90E2] px-3 py-2">
+                  <button
+                    type="button"
+                    onClick={() => void onToggleTask(task)}
+                    aria-label={bn ? `${task.title} সম্পন্ন করুন` : `Complete ${task.title}`}
+                    className="w-5 h-5 rounded-md border-2 border-[#4A90E2] shrink-0 cursor-pointer hover:bg-[#4A90E2]"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold text-[#000000] truncate">{task.title}</div>
+                    <div className="text-xs text-[#000000]">
+                      {task.due_date || (bn ? 'তারিখ নেই' : 'No date')}
+                      {isTaskOverdue(task, todayStr) && (
+                        <span className="ml-2 font-bold text-[#4A90E2]">{bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}</span>
+                      )}
+                    </div>
+                  </div>
+                  <span className="text-xs font-mono text-[#000000]">{task.progress}%</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
+  );
+
+  const widgetNodes: Record<string, React.ReactNode> = {
+    overview: (
+      <>
+<OverviewSlider
         slides={overviewSlides}
         settings={overviewSettings}
         language={language}
@@ -375,9 +496,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         }}
         onNavigate={(tab) => onNavigate(tab as ActiveTab)}
       />
-
-      {/* Live Clock + Next Reminder + Daily Progress */}
-      <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      </>
+    ),
+    today: (
+      <>
+<section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
         <div className="lg:col-span-2 border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 flex flex-col justify-between gap-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
@@ -506,9 +629,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </svg>
         </div>
       </section>
-
-      {/* Notification Setup Banner (if not yet active) */}
-      {!pushReady && (
+      </>
+    ),
+    pushBanner: !pushReady && (
         <section className="border-2 border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <BellRing className="w-6 h-6 text-[#4A90E2] shrink-0 mt-0.5" aria-hidden="true" />
@@ -547,10 +670,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             {pushBusy ? '...' : t.enableNotifications}
           </button>
         </section>
-      )}
-
-      {/* 6 Comprehensive Metric Counters */}
-      <section
+      ),
+    metrics: (
+      <>
+<section
         aria-label="Key Metrics"
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
       >
@@ -615,9 +738,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Productivity Analytics & Daily/Weekly/Monthly Statistics */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-5">
+      </>
+    ),
+    productivity: (
+      <>
+<section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
             <BarChart3 className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
@@ -779,9 +904,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Quick Add Reminder */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5">
+      </>
+    ),
+    quickAdd: (
+      <>
+<section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5">
         <h2 className="text-base font-bold text-[#000000] mb-3">
           {t.quickAdd}
         </h2>
@@ -831,9 +958,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </button>
         </form>
       </section>
-
-      {/* Important Reminders + Recent Activity */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      </>
+    ),
+    important: (
+      <>
+<section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
@@ -935,9 +1064,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       </section>
-
-      {/* Upcoming Reminders + Today's Prayer Times */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      </>
+    ),
+    upcoming: (
+      <>
+<section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
@@ -1031,9 +1162,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
       </section>
-
-      {/* Bottom Row: Calendar Overview + Recent Notification History */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      </>
+    ),
+    tasks: tasksWidget,
+    calendar: (
+      <>
+<section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
@@ -1118,6 +1252,38 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
       </section>
+      </>
+    ),
+  };
+
+  const widgetConfig = overviewSettings.dashboard_widgets || {};
+  const isWidgetVisible = (id: string) => {
+    if (id === 'overview' && overviewSettings.show_overview === false) return false;
+    return widgetConfig[id] !== false;
+  };
+  const orderedWidgetIds = resolveWidgetOrder(overviewSettings.widget_order);
+  const announcementVisible = Boolean(
+    overviewSettings.announcement_enabled && overviewSettings.announcement_text?.trim()
+  );
+
+  return (
+    <div className="space-y-6">
+      {announcementVisible && (
+        <section
+          role="status"
+          className="border-2 border-[#4A90E2] bg-[#4A90E2] text-[#FFFFFF] rounded-2xl px-5 py-3 flex items-start gap-3"
+        >
+          <Megaphone className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <p className="text-sm font-semibold leading-relaxed">{overviewSettings.announcement_text}</p>
+        </section>
+      )}
+      {orderedWidgetIds.map((id) =>
+        id === 'pushBanner' ? (
+          <React.Fragment key={id}>{widgetNodes.pushBanner}</React.Fragment>
+        ) : isWidgetVisible(id) ? (
+          <React.Fragment key={id}>{widgetNodes[id]}</React.Fragment>
+        ) : null
+      )}
     </div>
   );
 };

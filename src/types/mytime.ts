@@ -56,6 +56,27 @@ export interface Reminder {
   completed_at: string | null;
   recovery_policy: RecoveryPolicy;
   recovery_window_minutes: number;
+  notes?: string;
+  archived_at?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TaskStatus = 'todo' | 'in_progress' | 'done';
+
+export interface Task {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string;
+  category_name: string;
+  priority: PriorityLevel;
+  status: TaskStatus;
+  progress: number;
+  due_date: string | null;
+  is_important: boolean;
+  completed_at: string | null;
+  archived_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -110,6 +131,9 @@ export interface NotificationLog {
   http_status: number | null;
   error_info: string | null;
   retry_attempt: number;
+  displayed_at?: string | null;
+  clicked_at?: string | null;
+  log_kind?: string;
   created_at: string;
   updated_at: string;
 }
@@ -217,7 +241,9 @@ export type OverviewTargetTab =
   | 'calendar'
   | 'notifications'
   | 'settings'
-  | 'admin';
+  | 'admin'
+  | 'tasks'
+  | 'analytics';
 
 export interface OverviewSlide {
   id: string;
@@ -227,6 +253,7 @@ export interface OverviewSlide {
   image_url: string | null;
   cta_label: string;
   cta_tab: OverviewTargetTab;
+  cta_url?: string | null;
   is_enabled: boolean;
   sort_order: number;
   created_at: string;
@@ -240,6 +267,11 @@ export interface OverviewSettings {
   auto_play: boolean;
   show_metrics_overlay: boolean;
   initialized?: boolean;
+  dashboard_widgets?: Record<string, boolean>;
+  widget_order?: string[];
+  show_overview?: boolean;
+  announcement_text?: string;
+  announcement_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -268,3 +300,42 @@ export interface NotificationDiagnostics {
   }>;
 }
 
+
+export interface SchedulerHealth {
+  job: { jobid: number; jobname: string; schedule: string; active: boolean } | null;
+  recent_runs: Array<{ status: string; start_time: string; end_time: string | null }>;
+  recent_http: Array<{ status_code: number | null; created: string; timed_out: boolean | null }>;
+}
+
+export interface AdminNotificationOverview {
+  storageMode: 'supabase' | 'local';
+  vapidConfigured: boolean;
+  cronConfigured: boolean;
+  scheduler: SchedulerHealth | null;
+  schedulerError: string | null;
+  totals: {
+    users: number;
+    activeSubscriptions: number;
+    inactiveSubscriptions: number;
+    pending: number;
+    processing: number;
+    failed: number;
+    failedRetryable: number;
+    sentToPushService24h: number;
+    displayedOnDevice24h: number;
+    expired24h: number;
+  };
+  subscriptions: Array<{
+    id: string;
+    owner_id: string;
+    owner_email: string | null;
+    device_label: string;
+    endpoint_host: string;
+    is_active: boolean;
+    last_success_at: string | null;
+    last_failure_at: string | null;
+    failure_reason: string | null;
+    created_at: string;
+  }>;
+  logs: Array<NotificationLog & { owner_email: string | null }>;
+}

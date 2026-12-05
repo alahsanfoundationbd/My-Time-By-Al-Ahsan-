@@ -1,5 +1,10 @@
 /// <reference lib="webworker" />
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import {
+  cleanupOutdatedCaches,
+  createHandlerBoundToURL,
+  precacheAndRoute,
+} from 'workbox-precaching';
+import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { clientsClaim } from 'workbox-core';
 
 declare let self: ServiceWorkerGlobalScope & {
@@ -13,6 +18,38 @@ cleanupOutdatedCaches();
 const manifestEntries = self.__WB_MANIFEST;
 if (Array.isArray(manifestEntries)) {
   precacheAndRoute(manifestEntries);
+  // Offline fallback for in-app navigations. API calls are never cached:
+  // they always go to the network so stale data can't break production.
+  if (manifestEntries.some((e) => {
+    const u = typeof e === 'string' ? e : e.url;
+    return u === 'index.html' || u === '/index.html';
+  })) {
+    registerRoute(
+      new NavigationRoute(createHandlerBoundToURL('index.html'), {
+        denylist: [/^\/api\//],
+      })
+    );
+  }
+}
+
+/** Reports to the server that this device displayed / clicked a notification. */
+async function sendReceipt(deliveryIdentifier: string | null | undefined, ev: 'displayed' | 'clicked') {
+  if (!deliveryIdentifier || !/^[0-9a-f-]{36}$/i.test(deliveryIdentifier)) return;
+  try {
+    const sub = await self.registration.pushManager.getSubscription();
+    await fetch('/api/push/ack', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        deliveryIdentifier,
+        event: ev,
+        endpoint: sub?.endpoint,
+      }),
+      keepalive: true,
+    });
+  } catch {
+    // Receipts are best-effort; never block notification display.
+  }
 }
 
 interface PushPayload {
@@ -85,7 +122,12 @@ self.addEventListener('push', (event: PushEvent) => {
     .catch(() => {});
 
   event.waitUntil(
-    Promise.all([self.registration.showNotification(title, options), notifyClients])
+    Promise.all([
+      self.registration
+        .showNotification(title, options)
+        .then(() => sendReceipt(payload.deliveryIdentifier, 'displayed')),
+      notifyClients,
+    ])
   );
 });
 
@@ -94,31 +136,36 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
   const data = (event.notification.data || {}) as {
     url?: string;
     reminderId?: string | null;
+    deliveryIdentifier?: string | null;
   };
   const action = event.action || 'open';
 
-  let targetUrl = data.url || '/';
+  let targetPath = data.url && data.url.startsWith('/') ? data.url : '/';
   if (action === 'snooze' && data.reminderId) {
-    targetUrl = `/?action=snooze&reminderId=${encodeURIComponent(data.reminderId)}`;
+    targetPath = `/?action=snooze&reminderId=${encodeURIComponent(data.reminderId)}`;
   }
+  const targetUrl = new URL(targetPath, self.location.origin).href;
 
   event.waitUntil(
-    self.clients
-      .matchAll({ type: 'window', includeUncontrolled: true })
-      .then((clientList) => {
-        for (const client of clientList) {
-          if ('focus' in client) {
-            client.focus();
+    Promise.all([
+      sendReceipt(data.deliveryIdentifier, 'clicked'),
+      self.clients
+        .matchAll({ type: 'window', includeUncontrolled: true })
+        .then(async (clientList) => {
+          const sameOrigin = clientList.filter((c) => c.url.startsWith(self.location.origin));
+          const client = sameOrigin[0] as WindowClient | undefined;
+          if (client) {
+            await client.focus().catch(() => undefined);
             client.postMessage({
               type: 'MYTIME_NOTIFICATION_CLICK',
               action,
               reminderId: data.reminderId || null,
-              url: targetUrl,
+              url: targetPath,
             });
             return;
           }
-        }
-        return self.clients.openWindow(targetUrl);
-      })
+          await self.clients.openWindow(targetUrl);
+        }),
+    ])
   );
 });

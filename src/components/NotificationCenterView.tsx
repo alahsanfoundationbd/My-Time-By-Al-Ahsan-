@@ -18,6 +18,7 @@ import type {
   SystemCapabilities,
 } from '../types/mytime';
 import { TRANSLATIONS } from '../i18n/translations';
+import { deliveryStateLabel } from '../utils/productivity';
 
 interface NotificationCenterViewProps {
   logs: NotificationLog[];
@@ -92,6 +93,8 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
         delivery_status: s.status,
         provider_accepted: false,
         error_info: s.last_error,
+        displayed_at: null as string | null,
+        clicked_at: null as string | null,
       }));
 
     const logItems = logs.map((l) => ({
@@ -103,6 +106,8 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
       delivery_status: l.delivery_status,
       provider_accepted: l.provider_accepted,
       error_info: l.error_info,
+      displayed_at: l.displayed_at ?? null,
+      clicked_at: l.clicked_at ?? null,
     }));
 
     const all = [...pendingItems, ...logItems];
@@ -398,9 +403,8 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
                   <div className="text-xs font-mono text-[#000000]">
                     UTC: {item.scheduled_time_utc} · Status:{' '}
                     <span className="font-bold text-[#4A90E2]">
-                      {item.delivery_status}
+                      {deliveryStateLabel(item, language === 'bn')}
                     </span>
-                    {item.provider_accepted ? ' (Push Provider Accepted)' : ''}
                   </div>
                   {item.error_info && (
                     <div className="text-xs font-mono text-[#000000]">
