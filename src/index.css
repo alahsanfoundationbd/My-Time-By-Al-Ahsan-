@@ -1,11 +1,26 @@
 @import "tailwindcss";
 
+/*
+ * MyTime design system, adapted from the Al-Ahsan portal:
+ * brand blue + white, soft slate page background, white cards with a light
+ * gray border and soft shadow, rounded-2xl surfaces and Poppins typography.
+ */
+@theme {
+  --color-primary: #4A90E2;
+  --color-secondary: #1E5FAF;
+  --color-primary-hover: #3A76C1;
+  --color-primary-dark: #3A75C4;
+  --font-sans: "Poppins", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  --font-mono: "Poppins", "Noto Sans Bengali", ui-monospace, monospace;
+}
+
 :root {
-  --mytime-bg: #FFFFFF;
+  --mytime-bg: #F8FAFC;
+  --mytime-surface: #FFFFFF;
   --mytime-primary: #4A90E2;
-  --mytime-text: #000000;
+  --mytime-text: #1F2937;
   --mytime-on-primary: #FFFFFF;
-  --mytime-border: #4A90E2;
+  --mytime-border: #E5E7EB;
 }
 
 @layer base {
@@ -13,12 +28,12 @@
   body {
     background-color: var(--mytime-bg);
     color: var(--mytime-text);
-    font-family: "Plus Jakarta Sans", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
   }
 
   .font-mono,
   .tabular-nums {
-    font-family: "JetBrains Mono", "Noto Sans Bengali", monospace;
     font-variant-numeric: tabular-nums;
   }
 
@@ -26,6 +41,61 @@
     outline: 2px solid var(--mytime-primary);
     outline-offset: 2px;
   }
+
+  /* Form controls: the portal's soft gray outline with a blue focus ring. */
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  select,
+  textarea {
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']):focus,
+  select:focus,
+  textarea:focus {
+    outline: none;
+    border-color: #60A5FA;
+    box-shadow: 0 0 0 3px #DBEAFE;
+  }
+  input[type='checkbox'],
+  input[type='radio'],
+  input[type='range'] {
+    accent-color: var(--mytime-primary);
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .mt-hero {
+    background-image: linear-gradient(135deg, #4A90E2 0%, #3A75C4 100%);
+  }
+}
+
+/* Soft entrance for page sections, like the portal's scroll-in animation. */
+@keyframes mt-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.mt-page-enter {
+  animation: mt-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes mt-drawer-in {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.mt-drawer-enter {
+  animation: mt-drawer-in 0.25s ease-out both;
+}
+@keyframes mt-ring {
+  0%, 100% { transform: rotate(0); }
+  15% { transform: rotate(14deg); }
+  30% { transform: rotate(-12deg); }
+  45% { transform: rotate(8deg); }
+  60% { transform: rotate(-6deg); }
+  75% { transform: rotate(3deg); }
+}
+.mt-ring {
+  animation: mt-ring 1.2s ease-in-out;
 }
 
 @media (prefers-reduced-motion: reduce) {

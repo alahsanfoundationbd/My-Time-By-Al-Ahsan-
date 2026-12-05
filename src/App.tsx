@@ -428,9 +428,13 @@ export default function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
-        <div className="border border-[#4A90E2] rounded-2xl px-8 py-6 text-sm font-semibold">
-          MyTime Loading...
+      <div className="min-h-screen bg-slate-50 text-gray-800 flex items-center justify-center p-6">
+        <div className="flex flex-col items-center gap-4 rounded-2xl border border-gray-200 bg-white px-10 py-8 shadow-sm">
+          <img src="/pwa-192x192.png" alt="" className="h-14 w-14 rounded-xl animate-pulse" />
+          <div className="text-center">
+            <p className="text-lg font-bold text-gray-900">MyTime</p>
+            <p className="text-sm text-gray-500">{language === 'bn' ? 'লোড হচ্ছে...' : 'Loading...'}</p>
+          </div>
         </div>
       </div>
     );
@@ -445,18 +449,22 @@ export default function App() {
       loadError.includes('permission denied') ||
       loadError.includes('profiles');
     return (
-      <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex items-center justify-center p-6">
-        <div className="max-w-lg w-full border-2 border-[#4A90E2] rounded-2xl p-6 space-y-4 bg-[#FFFFFF]">
-          <h1 className="text-lg font-bold text-[#000000]">
+      <div className="min-h-screen bg-slate-50 text-gray-800 flex items-center justify-center p-6">
+        <div className="max-w-lg w-full border border-gray-200 rounded-2xl p-6 space-y-4 bg-white shadow-sm">
+          <div className="flex items-center gap-3 rounded-xl bg-primary px-3 py-3 text-white">
+            <img src="/pwa-192x192.png" alt="" className="h-10 w-10 rounded-lg bg-white object-contain p-1" />
+            <p className="text-sm font-bold">MyTime</p>
+          </div>
+          <h1 className="text-lg font-bold text-gray-800">
             {isSchemaOrPermission ? 'Database Setup & Permissions Required' : 'Connection Error'}
           </h1>
-          <p className="text-sm text-[#000000] leading-relaxed">{loadError}</p>
+          <p className="text-sm text-gray-800 leading-relaxed">{loadError}</p>
           {isSchemaOrPermission && (
             <div className="space-y-2">
-              <p className="text-xs font-semibold text-[#000000]">
+              <p className="text-xs font-semibold text-gray-800">
                 To resolve table permissions and schema in Supabase:
               </p>
-              <ol className="list-decimal pl-5 space-y-1.5 text-xs text-[#000000]">
+              <ol className="list-decimal pl-5 space-y-1.5 text-xs text-gray-800">
                 <li>Open your Supabase Dashboard and go to <strong>SQL Editor</strong>.</li>
                 <li>
                   Run <code>supabase/migrations/004_fix_permissions.sql</code> and <code>005_overview_and_notification_fixes.sql</code>.
@@ -472,7 +480,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+              className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer transition hover:opacity-90"
             >
               {isSchemaOrPermission ? 'Retry' : 'Reload'}
             </button>
@@ -482,7 +490,7 @@ export default function App() {
                 onClick={() => {
                   void handleLogout();
                 }}
-                className="px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm font-semibold cursor-pointer"
               >
                 Sign Out
               </button>
@@ -872,6 +880,40 @@ export default function App() {
         />
       )}
 
+      {activeTab === 'admin' && overview.canManage && (
+        <nav
+          aria-label={language === 'bn' ? 'অ্যাডমিন বিভাগ' : 'Admin sections'}
+          className="sticky top-[84px] z-20 -mx-1 mb-4 flex gap-1 overflow-x-auto rounded-2xl border border-gray-200 bg-white/95 p-1.5 shadow-sm backdrop-blur"
+        >
+          {(language === 'bn'
+            ? [
+                ['admin-status', 'সিস্টেম অবস্থা'],
+                ['admin-slider-settings', 'স্লাইডার সেটিংস'],
+                ['admin-slide-editor', 'নতুন স্লাইড'],
+                ['admin-slides', 'স্লাইড তালিকা'],
+                ['admin-dashboard', 'ড্যাশবোর্ড'],
+                ['admin-notifications', 'নোটিফিকেশন'],
+              ]
+            : [
+                ['admin-status', 'System status'],
+                ['admin-slider-settings', 'Slider settings'],
+                ['admin-slide-editor', 'New slide'],
+                ['admin-slides', 'Slides'],
+                ['admin-dashboard', 'Dashboard'],
+                ['admin-notifications', 'Notifications'],
+              ]
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="cursor-pointer whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium text-gray-700 transition hover:bg-blue-50 hover:text-primary"
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+      )}
       {activeTab === 'admin' && (
         <AdminOverviewView
           slides={overview.allSlides}

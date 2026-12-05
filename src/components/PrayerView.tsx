@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Moon, Save } from 'lucide-react';
+import { CheckCircle2, Clock, Moon, Save } from 'lucide-react';
 import type {
   LanguageCode,
   PrayerName,
@@ -110,13 +110,82 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
 
   const historyLogs = prayerLogs.filter((l) => l.completed).slice(0, 20);
 
+  // Next prayer (by adhan time) and a live countdown, shown in the hero card.
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  const nowSeconds = (() => {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', {
+        timeZone: timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+      }).formatToParts(new Date(nowTick));
+      const get = (type: string) => Number(parts.find((x) => x.type === type)?.value || 0);
+      return get('hour') * 3600 + get('minute') * 60 + get('second');
+    } catch {
+      const d = new Date(nowTick);
+      return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds();
+    }
+  })();
+  const toSeconds = (hhmm: string) => {
+    const [h, m] = String(hhmm || '00:00').split(':').map(Number);
+    return (h || 0) * 3600 + (m || 0) * 60;
+  };
+  const upcomingToday = todayLogs.find((p) => toSeconds(String(p.azan)) > nowSeconds);
+  const nextPrayer = upcomingToday || todayLogs[0];
+  const isTomorrow = !upcomingToday;
+  const secondsLeft = isTomorrow
+    ? 86400 - nowSeconds + toSeconds(String(nextPrayer.azan))
+    : toSeconds(String(nextPrayer.azan)) - nowSeconds;
+  const pad = (n: number) => String(Math.max(0, n)).padStart(2, '0');
+  const countdown = `${pad(Math.floor(secondsLeft / 3600))} : ${pad(Math.floor((secondsLeft % 3600) / 60))} : ${pad(secondsLeft % 60)}`;
+  const completedToday = todayLogs.filter((p) => p.completed).length;
+  const bn = language === 'bn';
+
   return (
     <div className="space-y-6">
+      {/* Next prayer hero, the portal's gradient card */}
+      <section className="mt-hero relative overflow-hidden rounded-3xl p-6 text-white shadow-lg sm:p-8" aria-live="polite">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+        <div className="relative flex flex-wrap justify-between gap-6">
+          <div>
+            <p className="text-sm opacity-90">{bn ? 'পরবর্তী নামাজ' : 'Next prayer'}</p>
+            <p className="mt-1 text-4xl font-bold sm:text-5xl">{formatPrayerLabel(nextPrayer.name, language)}</p>
+            <p className="mt-2 text-lg opacity-95">
+              {t.azanTime}: {String(nextPrayer.azan)}
+              {isTomorrow && <span className="ml-2 text-sm opacity-80">({bn ? 'আগামীকাল' : 'tomorrow'})</span>}
+            </p>
+            <p className="mt-4 font-mono text-3xl font-semibold tracking-wide tabular-nums sm:text-4xl">
+              {countdown} <span className="ml-2 text-base font-normal opacity-80">{bn ? 'বাকি' : 'left'}</span>
+            </p>
+          </div>
+          <div className="space-y-2 text-sm sm:text-right">
+            <p className="flex items-center gap-2 sm:justify-end">
+              <Clock className="h-4 w-4 text-blue-100" aria-hidden="true" />
+              {t.jamaatTime}: {String(nextPrayer.jamaat)}
+            </p>
+            <p className="flex items-center gap-2 sm:justify-end">
+              <Moon className="h-4 w-4 text-blue-100" aria-hidden="true" />
+              {today} · {timezone}
+            </p>
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 font-semibold">
+              <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+              {completedToday} / {todayLogs.length} {bn ? 'আদায় হয়েছে' : 'prayed today'}
+            </p>
+          </div>
+        </div>
+      </section>
+
       {/* Today's Daily Prayer Schedule & Checkoff */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#000000] flex items-center gap-2">
-            <Moon className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+          <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <Moon className="w-5 h-5 text-primary" aria-hidden="true" />
             <span>
               {t.todayPrayers} ({today})
             </span>
@@ -135,10 +204,12 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                   completed: !p.completed,
                 })
               }
-              className={`p-4 rounded-xl border border-[#4A90E2] text-left cursor-pointer transition-colors ${
+              className={`p-4 rounded-2xl border text-left cursor-pointer transition hover:shadow-md ${
                 p.completed
-                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] text-[#000000]'
+                  ? 'border-primary bg-primary text-white shadow-sm'
+                  : !isTomorrow && p.name === nextPrayer.name
+                  ? 'border-primary bg-blue-50/90 text-primary ring-2 ring-primary/30'
+                  : 'border-gray-200 bg-white text-gray-800'
               }`}
             >
               <div className="flex items-center justify-between">
@@ -147,7 +218,7 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                 </span>
                 <CheckCircle2
                   className={`w-4 h-4 ${
-                    p.completed ? 'text-[#FFFFFF]' : 'text-[#4A90E2]'
+                    p.completed ? 'text-white' : 'text-primary'
                   }`}
                   aria-hidden="true"
                 />
@@ -167,15 +238,15 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
       </section>
 
       {/* Manual Prayer Time & Jamaat Settings */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5">
-        <h2 className="text-lg font-bold text-[#000000] mb-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="text-lg font-bold text-gray-800 mb-4">
           {t.prayerSettings}
         </h2>
 
         {feedback && (
           <div
             role="status"
-            className="mb-4 p-3 rounded-xl border border-[#4A90E2] text-sm font-medium text-[#000000]"
+            className="mb-4 p-3 rounded-xl border border-gray-300 text-sm font-medium text-gray-800"
           >
             {feedback}
           </div>
@@ -185,22 +256,22 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-sm border-collapse">
               <thead>
-                <tr className="border-b border-[#4A90E2] text-left">
-                  <th className="py-2 pr-4 font-bold text-[#000000]">
+                <tr className="border-b border-gray-100 text-left">
+                  <th className="py-2 pr-4 font-bold text-gray-800">
                     {language === 'bn' ? 'নামাজ' : 'Prayer'}
                   </th>
-                  <th className="py-2 pr-4 font-bold text-[#000000]">
+                  <th className="py-2 pr-4 font-bold text-gray-800">
                     {t.azanTime}
                   </th>
-                  <th className="py-2 pr-4 font-bold text-[#000000]">
+                  <th className="py-2 pr-4 font-bold text-gray-800">
                     {t.jamaatTime}
                   </th>
-                  <th className="py-2 font-bold text-[#000000]">
+                  <th className="py-2 font-bold text-gray-800">
                     {language === 'bn' ? 'রিমাইন্ডার চালু' : 'Reminder'}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#4A90E2]">
+              <tbody className="divide-y divide-gray-100">
                 {PRAYERS.map((name) => {
                   const key = name.toLowerCase();
                   const timeKey = `${key}_time` as keyof typeof form;
@@ -208,7 +279,7 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                   const enabledKey = `${key}_enabled` as keyof typeof form;
                   return (
                     <tr key={name}>
-                      <td className="py-3 pr-4 font-semibold text-[#000000]">
+                      <td className="py-3 pr-4 font-semibold text-gray-800">
                         {formatPrayerLabel(name, language)}
                       </td>
                       <td className="py-3 pr-4">
@@ -219,7 +290,7 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                           onChange={(e) =>
                             setForm((prev) => ({ ...prev, [timeKey]: e.target.value }))
                           }
-                          className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] font-mono text-xs"
+                          className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 font-mono text-xs"
                         />
                       </td>
                       <td className="py-3 pr-4">
@@ -230,7 +301,7 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                           onChange={(e) =>
                             setForm((prev) => ({ ...prev, [jamaatKey]: e.target.value }))
                           }
-                          className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] font-mono text-xs"
+                          className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 font-mono text-xs"
                         />
                       </td>
                       <td className="py-3">
@@ -258,7 +329,7 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
             <div className="flex items-center gap-3">
               <label
                 htmlFor="prayer-advance"
-                className="text-sm font-semibold text-[#000000]"
+                className="text-sm font-semibold text-gray-800"
               >
                 {t.advanceReminder} ({language === 'bn' ? 'মিনিট' : 'minutes'}):
               </label>
@@ -274,14 +345,14 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
                     advance_minutes: Math.max(0, Number(e.target.value)),
                   }))
                 }
-                className="w-24 px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] font-mono text-sm"
+                className="w-24 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 font-mono text-sm"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
             >
               <Save className="w-4 h-4" aria-hidden="true" />
               <span>{saving ? '...' : t.save}</span>
@@ -291,27 +362,27 @@ export const PrayerView: React.FC<PrayerViewProps> = ({
       </section>
 
       {/* Prayer History */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
-        <h2 className="text-base font-bold text-[#000000]">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-3 shadow-sm">
+        <h2 className="text-base font-bold text-gray-800">
           {t.prayerHistory}
         </h2>
         {historyLogs.length === 0 ? (
-          <p className="text-sm text-[#000000]">
+          <p className="text-sm text-gray-800">
             {language === 'bn'
               ? 'এখনো কোনো আদায়কৃত নামাজ রেকর্ড করা হয়নি।'
               : 'No completed prayer entries logged yet.'}
           </p>
         ) : (
-          <div className="divide-y divide-[#4A90E2]">
+          <div className="divide-y divide-gray-100">
             {historyLogs.map((log) => (
               <div
                 key={log.id}
-                className="py-2 flex items-center justify-between text-xs font-mono text-[#000000]"
+                className="py-2 flex items-center justify-between text-xs font-mono text-gray-800"
               >
                 <span>
                   {log.prayer_date} · {formatPrayerLabel(log.prayer_name, language)}
                 </span>
-                <span className="text-[#4A90E2] font-semibold">
+                <span className="text-primary font-semibold">
                   {t.completed}
                 </span>
               </div>

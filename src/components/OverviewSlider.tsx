@@ -81,16 +81,16 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
     return (
       <section
         aria-label="Overview Slider"
-        className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] h-[220px] sm:h-[248px] p-6 flex flex-col items-center justify-center text-center gap-3"
+        className="border border-gray-200 rounded-2xl bg-white h-[220px] sm:h-[248px] p-6 flex flex-col items-center justify-center text-center gap-3 shadow-sm"
       >
-        <Sparkles className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+        <Sparkles className="w-7 h-7 text-primary" aria-hidden="true" />
         <div className="space-y-1 max-w-md">
-          <h2 className="text-base font-bold text-[#000000]">
+          <h2 className="text-base font-bold text-gray-800">
             {language === 'bn'
               ? 'কোনো সক্রিয় ওভারভিউ স্লাইড নেই'
               : 'No Active Overview Slides'}
           </h2>
-          <p className="text-xs text-[#000000]">
+          <p className="text-xs text-gray-800">
             {language === 'bn'
               ? 'অ্যাডমিন প্যানেল থেকে নতুন ওভারভিউ স্লাইড যোগ বা সক্রিয় করুন।'
               : 'Create or enable overview slides in Admin Overview Management.'}
@@ -100,7 +100,7 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('admin')}
-            className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer flex items-center gap-1.5"
+            className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition hover:opacity-90"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
             <span>
@@ -130,7 +130,7 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
       data-testid="overview-slider"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="relative border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] overflow-hidden h-[256px] sm:h-[268px]"
+      className="relative border border-gray-200 rounded-2xl bg-white overflow-hidden h-[256px] sm:h-[268px]"
     >
       {/* Fixed-height slide viewport for zero CLS */}
       <div className="relative h-full w-full">
@@ -152,18 +152,18 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
               <div
                 className={`${
                   slideHasImage ? 'sm:col-span-7' : 'sm:col-span-12'
-                } p-5 sm:p-6 flex flex-col justify-between bg-[#FFFFFF] min-w-0`}
+                } p-5 sm:p-6 flex flex-col justify-between bg-white min-w-0`}
               >
                 <div className="space-y-2 min-w-0">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-mono font-semibold text-[#4A90E2] tracking-wide">
+                    <span className="text-xs font-mono font-semibold text-primary tracking-wide">
                       {language === 'bn' ? 'ওভারভিউ' : 'OVERVIEW'} ·{' '}
                       {String(idx + 1).padStart(2, '0')} /{' '}
                       {String(slides.length).padStart(2, '0')}
                     </span>
 
                     {settings.show_metrics_overlay && metricsSummary && (
-                      <span className="text-xs font-mono text-[#000000] tabular-nums hidden md:inline">
+                      <span className="text-xs font-mono text-gray-800 tabular-nums hidden md:inline">
                         {language === 'bn' ? 'মোট' : 'Total'}: {metricsSummary.totalReminders} ·{' '}
                         {language === 'bn' ? 'আজ' : 'Today'}: {metricsSummary.todayReminders} ·{' '}
                         {metricsSummary.completionRatePct}%
@@ -171,19 +171,19 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                     )}
                   </div>
 
-                  <h2 className="text-lg sm:text-xl font-bold text-[#000000] line-clamp-2 leading-snug">
+                  <h2 className="text-lg sm:text-xl font-bold text-gray-800 line-clamp-2 leading-snug">
                     {slide.title}
                   </h2>
 
                   {slide.description && (
-                    <p className="text-xs sm:text-sm text-[#000000] line-clamp-2 sm:line-clamp-3 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-gray-800 line-clamp-2 sm:line-clamp-3 leading-relaxed">
                       {slide.description}
                     </p>
                   )}
                 </div>
 
                 {/* Bottom Controls Bar inside fixed box */}
-                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[#4A90E2]/30">
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-gray-200">
                   <div className="flex items-center gap-2">
                     {slide.cta_label && onNavigate && (
                       <button
@@ -199,7 +199,7 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                             onNavigate(slide.cta_tab || 'dashboard');
                           }
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                        className="px-3.5 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer whitespace-nowrap transition hover:opacity-90"
                       >
                         {slide.cta_label}
                       </button>
@@ -208,9 +208,9 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                       <button
                         type="button"
                         onClick={() => onNavigate('admin')}
-                        className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                        className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer flex items-center gap-1 whitespace-nowrap"
                       >
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                         <span className="hidden sm:inline">
                           {language === 'bn' ? 'স্লাইড এডিট' : 'Manage'}
                         </span>
@@ -225,12 +225,12 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                         onClick={() => setIsPaused((p) => !p)}
                         aria-label={isPaused ? 'Resume slider' : 'Pause slider'}
                         data-testid="slider-pause-toggle"
-                        className="p-2 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] cursor-pointer"
+                        className="p-2 rounded-lg border border-gray-300 bg-white text-gray-800 cursor-pointer"
                       >
                         {isPaused ? (
-                          <Play className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                          <Play className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                         ) : (
-                          <Pause className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                          <Pause className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                         )}
                       </button>
                       <button
@@ -238,18 +238,18 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                         onClick={handlePrev}
                         aria-label="Previous slide"
                         data-testid="slider-prev"
-                        className="p-2 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] cursor-pointer"
+                        className="p-2 rounded-lg border border-gray-300 bg-white text-gray-800 cursor-pointer"
                       >
-                        <ChevronLeft className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                        <ChevronLeft className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                       </button>
                       <button
                         type="button"
                         onClick={handleNext}
                         aria-label="Next slide"
                         data-testid="slider-next"
-                        className="p-2 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] cursor-pointer"
+                        className="p-2 rounded-lg border border-gray-300 bg-white text-gray-800 cursor-pointer"
                       >
-                        <ChevronRight className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                        <ChevronRight className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                       </button>
                     </div>
                   )}
@@ -258,7 +258,7 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
 
               {/* Optional Banner Image Column (desktop & tablet right panel) */}
               {slideHasImage && (
-                <div className="hidden sm:block sm:col-span-5 relative h-full border-l border-[#4A90E2]/30 bg-[#4A90E2]/10 overflow-hidden">
+                <div className="hidden sm:block sm:col-span-5 relative h-full border-l border-gray-200 bg-primary/10 overflow-hidden">
                   <img
                     src={slide.image_url!}
                     alt={slide.title}
@@ -300,8 +300,8 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                 onClick={() => setActiveIndex(idx)}
                 className={`h-2 rounded-full transition-all cursor-pointer ${
                   active
-                    ? 'w-6 bg-[#4A90E2]'
-                    : 'w-2 border border-[#4A90E2] bg-[#FFFFFF]'
+                    ? 'w-6 bg-primary'
+                    : 'w-2 border border-gray-200 bg-white'
                 }`}
               />
             );

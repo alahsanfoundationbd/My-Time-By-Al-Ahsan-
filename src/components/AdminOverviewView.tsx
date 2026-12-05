@@ -283,11 +283,11 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
 
   if (!canManage) {
     return (
-      <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-8 text-center space-y-3">
-        <h2 className="text-lg font-bold text-[#000000]">
+      <div className="border border-gray-200 rounded-2xl bg-white p-8 text-center space-y-3 shadow-sm">
+        <h2 className="text-lg font-bold text-gray-800">
           {bn ? 'অ্যাডমিন অনুমোদন প্রয়োজন' : 'Administrator Access Required'}
         </h2>
-        <p className="text-sm text-[#000000]">
+        <p className="text-sm text-gray-800">
           {bn
             ? 'ওভারভিউ স্লাইড এবং সিস্টেম সেটিংস কেবল অ্যাডমিন/মালিক পরিচালনা করতে পারেন।'
             : 'Overview slides and global slider settings can only be modified by the workspace administrator.'}
@@ -300,10 +300,10 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
     <div className="space-y-6">
       {/* Admin System & Notification Health Summary */}
       {diagnostics && (
-        <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+        <section id="admin-status" className="scroll-mt-28 border border-gray-200 rounded-2xl bg-white p-5 space-y-3 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <SlidersHorizontal className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>
                 {bn ? 'অ্যাডমিন ওভারভিউ ও সিস্টেম অবস্থা' : 'Admin Control & System Health'}
               </span>
@@ -311,33 +311,33 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {bn ? 'নোটিফিকেশন সেন্টার দেখুন' : 'Open Notification Center'}
             </button>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs font-mono">
-            <div className="border border-[#4A90E2] rounded-xl p-3">
-              <div className="text-[#000000]">Storage</div>
-              <div className="text-sm font-bold text-[#4A90E2] mt-1">
+            <div className="border border-gray-300 rounded-xl p-3">
+              <div className="text-gray-800">Storage</div>
+              <div className="text-sm font-bold text-primary mt-1">
                 {diagnostics.storageMode.toUpperCase()}
               </div>
             </div>
-            <div className="border border-[#4A90E2] rounded-xl p-3">
-              <div className="text-[#000000]">Active Push Devices</div>
-              <div className="text-sm font-bold text-[#4A90E2] mt-1 tabular-nums">
+            <div className="border border-gray-300 rounded-xl p-3">
+              <div className="text-gray-800">Active Push Devices</div>
+              <div className="text-sm font-bold text-primary mt-1 tabular-nums">
                 {diagnostics.activeSubscriptionsCount}
               </div>
             </div>
-            <div className="border border-[#4A90E2] rounded-xl p-3">
-              <div className="text-[#000000]">Pending Schedules</div>
-              <div className="text-sm font-bold text-[#4A90E2] mt-1 tabular-nums">
+            <div className="border border-gray-300 rounded-xl p-3">
+              <div className="text-gray-800">Pending Schedules</div>
+              <div className="text-sm font-bold text-primary mt-1 tabular-nums">
                 {diagnostics.pendingSchedulesCount}
               </div>
             </div>
-            <div className="border border-[#4A90E2] rounded-xl p-3">
-              <div className="text-[#000000]">Sent (24h) / Failed</div>
-              <div className="text-sm font-bold text-[#4A90E2] mt-1 tabular-nums">
+            <div className="border border-gray-300 rounded-xl p-3">
+              <div className="text-gray-800">Sent (24h) / Failed</div>
+              <div className="text-sm font-bold text-primary mt-1 tabular-nums">
                 {diagnostics.sentLast24hCount} / {diagnostics.failedSchedulesCount}
               </div>
             </div>
@@ -348,15 +348,15 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
       {(statusMsg || errorMsg) && (
         <div
           role={errorMsg ? 'alert' : 'status'}
-          className="border-2 border-[#4A90E2] rounded-2xl bg-[#FFFFFF] px-4 py-3 text-sm font-semibold text-[#000000]"
+          className="border border-gray-200 rounded-2xl bg-white px-4 py-3 text-sm font-semibold text-gray-800 shadow-sm"
         >
           {errorMsg || statusMsg}
         </div>
       )}
 
       {/* Global Overview Slider Configuration */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
-        <h2 className="text-lg font-bold text-[#000000]">
+      <section id="admin-slider-settings" className="scroll-mt-28 border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
+        <h2 className="text-lg font-bold text-gray-800">
           {bn ? 'ওভারভিউ স্লাইডার সেটিংস' : 'Overview Slider Settings'}
         </h2>
         <form
@@ -366,7 +366,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
           <div>
             <label
               htmlFor="admin-rotation-sec"
-              className="block text-xs font-semibold text-[#000000] mb-1.5"
+              className="block text-xs font-semibold text-gray-800 mb-1.5"
             >
               {bn ? 'রোটেশন সময় (সেকেন্ড)' : 'Rotation Interval (seconds)'}
             </label>
@@ -377,11 +377,11 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
               max={60}
               value={intervalSec}
               onChange={(e) => setIntervalSec(Number(e.target.value))}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-mono"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm font-mono"
             />
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-[#000000] py-2.5 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-800 py-2.5 cursor-pointer">
             <input
               type="checkbox"
               checked={autoPlay}
@@ -391,7 +391,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             <span>{bn ? 'অটো রোটেশন চালু' : 'Auto-rotate slides'}</span>
           </label>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-[#000000] py-2.5 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-800 py-2.5 cursor-pointer">
             <input
               type="checkbox"
               checked={showMetrics}
@@ -405,7 +405,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             type="submit"
             disabled={savingSettings}
             data-testid="save-overview-settings"
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
           >
             <Save className="w-4 h-4" aria-hidden="true" />
             <span>{savingSettings ? '...' : bn ? 'সেটিংস সেভ করুন' : 'Save Settings'}</span>
@@ -414,13 +414,13 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
       </section>
 
       {/* Create / Edit Slide Form + Live Preview */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <section id="admin-slide-editor" className="scroll-mt-28 grid grid-cols-1 lg:grid-cols-12 gap-6">
         <form
           onSubmit={handleSaveSlide}
-          className="lg:col-span-6 border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4"
+          className="lg:col-span-6 border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm"
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-lg font-bold text-[#000000]">
+            <h2 className="text-lg font-bold text-gray-800">
               {editingId
                 ? bn
                   ? 'স্লাইড সম্পাদনা করুন'
@@ -433,9 +433,9 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
               <button
                 type="button"
                 onClick={resetForm}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#4A90E2] text-xs font-semibold text-[#000000] cursor-pointer"
+                className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 cursor-pointer"
               >
-                <X className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                <X className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                 <span>{bn ? 'বাতিল' : 'Cancel'}</span>
               </button>
             )}
@@ -444,7 +444,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
           <div>
             <label
               htmlFor="slide-title"
-              className="block text-xs font-semibold text-[#000000] mb-1"
+              className="block text-xs font-semibold text-gray-800 mb-1"
             >
               {bn ? 'শিরোনাম *' : 'Title *'}
             </label>
@@ -458,14 +458,14 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
               placeholder={
                 bn ? 'যেমন: দৈনিক নামাজ ও কাজের লক্ষ্য' : 'e.g., Daily Focus & Goal Tracking'
               }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
             />
           </div>
 
           <div>
             <label
               htmlFor="slide-desc"
-              className="block text-xs font-semibold text-[#000000] mb-1"
+              className="block text-xs font-semibold text-gray-800 mb-1"
             >
               {bn ? 'বিবরণ' : 'Description'}
             </label>
@@ -480,20 +480,20 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                   ? 'ড্যাশবোর্ড স্লাইডারে প্রদর্শিত সংক্ষিপ্ত বিবরণ...'
                   : 'Short description shown on the dashboard overview slider...'
               }
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
             />
           </div>
 
           <div className="space-y-2">
             <label
               htmlFor="slide-image-url"
-              className="block text-xs font-semibold text-[#000000]"
+              className="block text-xs font-semibold text-gray-800"
             >
               {bn ? 'ব্যানার ছবি আপলোড বা URL' : 'Banner Image Upload or URL'}
             </label>
             <div className="flex flex-wrap items-center gap-2">
-              <label className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer">
-                <ImagePlus className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+              <label className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer">
+                <ImagePlus className="w-4 h-4 text-primary" aria-hidden="true" />
                 <span>
                   {uploadingImage
                     ? '...'
@@ -513,7 +513,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setImageUrl('')}
-                  className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                  className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
                 >
                   {bn ? 'ছবি সরান' : 'Clear Image'}
                 </button>
@@ -529,7 +529,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                 }
               }}
               placeholder="https://example.com/banner.jpg"
-              className="w-full px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+              className="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-mono"
             />
           </div>
 
@@ -537,7 +537,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             <div>
               <label
                 htmlFor="slide-cta-label"
-                className="block text-xs font-semibold text-[#000000] mb-1"
+                className="block text-xs font-semibold text-gray-800 mb-1"
               >
                 {bn ? 'বাটন টেক্সট (ঐচ্ছিক)' : 'Action Button Label'}
               </label>
@@ -548,14 +548,14 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                 value={ctaLabel}
                 onChange={(e) => setCtaLabel(e.target.value)}
                 placeholder={bn ? 'যেমন: রিমাইন্ডার দেখুন' : 'e.g., Open Reminders'}
-                className="w-full px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               />
             </div>
 
             <div>
               <label
                 htmlFor="slide-cta-tab"
-                className="block text-xs font-semibold text-[#000000] mb-1"
+                className="block text-xs font-semibold text-gray-800 mb-1"
               >
                 {bn ? 'লক্ষ্য পাতা' : 'Target Section'}
               </label>
@@ -563,7 +563,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                 id="slide-cta-tab"
                 value={ctaTab}
                 onChange={(e) => setCtaTab(e.target.value as OverviewTargetTab)}
-                className="w-full px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 {TARGET_TABS.map((t) => (
                   <option key={t.value} value={t.value}>
@@ -574,7 +574,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="slide-cta-url" className="block text-xs font-semibold text-[#000000] mb-1">
+              <label htmlFor="slide-cta-url" className="block text-xs font-semibold text-gray-800 mb-1">
                 {bn ? 'বাটনের লিংক (ঐচ্ছিক, https:// বা / দিয়ে শুরু)' : 'Button link (optional, https:// or /path)'}
               </label>
               <input
@@ -584,15 +584,15 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                 value={ctaUrl}
                 onChange={(e) => setCtaUrl(e.target.value)}
                 placeholder="https://..."
-                className="w-full px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               />
-              <p className="text-[11px] text-[#000000] mt-1">
+              <p className="text-[11px] text-gray-800 mt-1">
                 {bn ? 'লিংক দিলে বাটনটি লক্ষ্য পাতার বদলে এই লিংকে যাবে।' : 'If set, the button opens this link instead of the target section.'}
               </p>
             </div>
           </div>
 
-          <label className="flex items-center gap-2 text-sm font-medium text-[#000000] cursor-pointer">
+          <label className="flex items-center gap-2 text-sm font-medium text-gray-800 cursor-pointer">
             <input
               type="checkbox"
               checked={isEnabled}
@@ -606,7 +606,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             type="submit"
             disabled={savingSlide}
             data-testid="submit-overview-slide"
-            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>
@@ -626,10 +626,10 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
         {/* Live Interactive Slide Preview */}
         <div className="lg:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000]">
+            <h2 className="text-base font-bold text-gray-800">
               {bn ? 'লাইভ স্লাইড প্রিভিউ' : 'Live Slide Preview'}
             </h2>
-            <span className="text-xs font-mono text-[#4A90E2]">
+            <span className="text-xs font-mono text-primary">
               {intervalSec}s · {autoPlay ? 'Auto' : 'Manual'}
             </span>
           </div>
@@ -644,7 +644,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
             language={language}
             previewMode
           />
-          <p className="text-xs text-[#000000]">
+          <p className="text-xs text-gray-800">
             {bn
               ? 'উপরের কার্ডটি হুবহু ড্যাশবোর্ড ওভারভিউ স্লাইডারের মতো প্রদর্শিত হবে। সংরক্ষণ করার আগে শিরোনাম, বিবরণ এবং ছবি যাচাই করুন।'
               : 'This live preview matches the exact Dashboard Overview Slider height and layout with zero layout shifting.'}
@@ -653,21 +653,21 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
       </section>
 
       {/* Managed Slides List (Reorder, Toggle, Edit, Delete) */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section id="admin-slides" className="scroll-mt-28 border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#000000]">
+          <h2 className="text-lg font-bold text-gray-800">
             {bn ? 'সংরক্ষিত ওভারভিউ স্লাইড তালিকা' : 'Saved Overview Slides'} ({slides.length})
           </h2>
         </div>
 
         {slides.length === 0 ? (
-          <p className="text-sm text-[#000000] py-6 text-center">
+          <p className="text-sm text-gray-800 py-6 text-center">
             {bn
               ? 'এখনো কোনো স্লাইড তৈরি করা হয়নি। উপরের ফর্ম থেকে প্রথম স্লাইড তৈরি করুন।'
               : 'No slides configured yet. Use the form above to add your first overview slide.'}
           </p>
         ) : (
-          <div className="divide-y divide-[#4A90E2]">
+          <div className="divide-y divide-gray-100">
             {slides.map((slide, idx) => (
               <div
                 key={slide.id}
@@ -679,24 +679,24 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                     <img
                       src={slide.image_url}
                       alt={slide.title}
-                      className="w-16 h-12 rounded-xl border border-[#4A90E2] object-cover shrink-0"
+                      className="w-16 h-12 rounded-xl border border-gray-200 object-cover shrink-0"
                     />
                   ) : (
-                    <div className="w-16 h-12 rounded-xl border border-[#4A90E2] bg-[#4A90E2]/10 flex items-center justify-center text-xs font-mono font-bold text-[#4A90E2] shrink-0">
+                    <div className="w-16 h-12 rounded-xl border border-gray-200 bg-primary/10 flex items-center justify-center text-xs font-mono font-bold text-primary shrink-0">
                       #{idx + 1}
                     </div>
                   )}
 
                   <div className="min-w-0 flex-1 space-y-1">
-                    <div className="text-sm font-bold text-[#000000] truncate">
+                    <div className="text-sm font-bold text-gray-800 truncate">
                       {slide.title}
                     </div>
                     {slide.description && (
-                      <div className="text-xs text-[#000000] line-clamp-2">
+                      <div className="text-xs text-gray-800 line-clamp-2">
                         {slide.description}
                       </div>
                     )}
-                    <div className="text-xs font-mono text-[#4A90E2]">
+                    <div className="text-xs font-mono text-primary">
                       Order {idx + 1} · {slide.is_enabled ? (bn ? 'সক্রিয়' : 'Enabled') : bn ? 'নিষ্ক্রিয়' : 'Disabled'}
                       {slide.cta_label ? ` · ${slide.cta_label} (${slide.cta_tab})` : ''}
                     </div>
@@ -709,7 +709,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                     disabled={idx === 0}
                     onClick={() => void handleMove(idx, -1)}
                     aria-label={`Move ${slide.title} up`}
-                    className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer disabled:opacity-40"
+                    className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer disabled:opacity-40"
                   >
                     <ArrowUp className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -718,7 +718,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                     disabled={idx === slides.length - 1}
                     onClick={() => void handleMove(idx, 1)}
                     aria-label={`Move ${slide.title} down`}
-                    className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer disabled:opacity-40"
+                    className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer disabled:opacity-40"
                   >
                     <ArrowDown className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -728,16 +728,16 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                       void onUpdateSlide(slide.id, { is_enabled: !slide.is_enabled })
                     }
                     aria-label={slide.is_enabled ? 'Disable slide' : 'Enable slide'}
-                    className={`flex items-center gap-1 px-3 py-2 rounded-xl border border-[#4A90E2] text-xs font-semibold cursor-pointer ${
+                    className={`flex items-center gap-1 px-3 py-2 rounded-xl border border-gray-200 text-xs font-semibold cursor-pointer ${
                       slide.is_enabled
-                        ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                        : 'bg-[#FFFFFF] text-[#000000]'
+                        ? 'bg-primary text-white'
+                        : 'bg-white text-gray-800'
                     }`}
                   >
                     {slide.is_enabled ? (
                       <Eye className="w-3.5 h-3.5" aria-hidden="true" />
                     ) : (
-                      <EyeOff className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+                      <EyeOff className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
                     )}
                     <span>
                       {slide.is_enabled
@@ -753,7 +753,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                     type="button"
                     onClick={() => handleStartEdit(slide)}
                     aria-label={`Edit ${slide.title}`}
-                    className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                    className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                   >
                     <Edit2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -767,14 +767,14 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                           setConfirmDeleteId(null);
                           if (editingId === slide.id) resetForm();
                         }}
-                        className="px-2.5 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+                        className="px-2.5 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer transition hover:opacity-90"
                       >
                         {bn ? 'নিশ্চিত' : 'Confirm'}
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(null)}
-                        className="px-2.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                        className="px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
                       >
                         {bn ? 'না' : 'No'}
                       </button>
@@ -784,7 +784,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                       type="button"
                       onClick={() => setConfirmDeleteId(slide.id)}
                       aria-label={`Delete ${slide.title}`}
-                      className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                      className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
