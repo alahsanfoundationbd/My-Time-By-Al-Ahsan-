@@ -188,7 +188,17 @@ export const OverviewSlider: React.FC<OverviewSliderProps> = ({
                     {slide.cta_label && onNavigate && (
                       <button
                         type="button"
-                        onClick={() => onNavigate(slide.cta_tab || 'dashboard')}
+                        onClick={() => {
+                          const url = slide.cta_url;
+                          if (url && /^https:\/\//.test(url)) {
+                            window.open(url, '_blank', 'noopener,noreferrer');
+                          } else if (url && url.startsWith('/')) {
+                            const seg = url.replace(/^\/+/, '').split(/[/?#]/)[0];
+                            onNavigate((seg || 'dashboard') as OverviewTargetTab);
+                          } else {
+                            onNavigate(slide.cta_tab || 'dashboard');
+                          }
+                        }}
                         className="px-3.5 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         {slide.cta_label}

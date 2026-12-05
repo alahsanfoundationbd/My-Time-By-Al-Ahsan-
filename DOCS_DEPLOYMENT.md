@@ -167,3 +167,29 @@ SELECT cron.schedule(
    ```sql
    SELECT cron.unschedule('mytime-dispatch-every-minute');
    ```
+
+## Migration 006 – Tasks, admin control center & notification hardening
+
+Run `supabase/migrations/006_tasks_admin_notification_hardening.sql` once in the
+Supabase SQL Editor (it is additive and idempotent; no rows are deleted). It adds:
+
+- `tasks` table with per-user RLS
+- reminder `notes` and `archived_at`
+- `notification_logs.displayed_at / clicked_at / log_kind` (device receipts sent by the service worker)
+- dashboard management columns on `overview_settings` and `overview_slides.cta_url`
+- `claim_due_notifications(p_now, p_limit, p_owner)` with owner scope and exponential retry backoff;
+  executable by `service_role` only (anon/authenticated access removed)
+- `get_scheduler_health()` (service_role only) for the admin panel
+
+Verification on a scratch database (never production):
+`psql -f supabase/tests/006_test.sql` after applying migrations 001, 003, 004, 005 and 006.
+
+### Admin access
+The admin control center is shown only to the profile with `role = 'owner'`.
+That role is granted automatically when a user signs in with the email set in the
+Vercel environment variable `OWNER_EMAIL`. Set it to the administrator's sign-in
+email and redeploy, then sign in again.
+
+### Delivery states
+- **Sent to push service** – the browser vendor's push service accepted the message (HTTP 201).
+- **Displayed on device** – recorded only when the service worker confirms it showed the notification.

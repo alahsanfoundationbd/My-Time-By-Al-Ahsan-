@@ -33,6 +33,7 @@ interface AdminOverviewViewProps {
     image_url: string | null;
     cta_label: string;
     cta_tab: OverviewTargetTab;
+    cta_url?: string | null;
     is_enabled: boolean;
   }) => Promise<void>;
   onUpdateSlide: (
@@ -43,6 +44,7 @@ interface AdminOverviewViewProps {
       image_url: string | null;
       cta_label: string;
       cta_tab: OverviewTargetTab;
+      cta_url: string | null;
       is_enabled: boolean;
     }>
   ) => Promise<void>;
@@ -62,6 +64,8 @@ const TARGET_TABS: Array<{ value: OverviewTargetTab; labelEn: string; labelBn: s
   { value: 'prayer', labelEn: 'Prayer Times', labelBn: 'নামাজ ও ইবাদত' },
   { value: 'calendar', labelEn: 'Calendar & Habits', labelBn: 'ক্যালেন্ডার ও অভ্যাস' },
   { value: 'notifications', labelEn: 'Notifications', labelBn: 'নোটিফিকেশন' },
+  { value: 'tasks', labelEn: 'Tasks', labelBn: 'টাস্ক' },
+  { value: 'analytics', labelEn: 'Reports', labelBn: 'রিপোর্ট' },
   { value: 'settings', labelEn: 'Settings', labelBn: 'সেটিংস' },
 ];
 
@@ -130,6 +134,8 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
   const [imageUrl, setImageUrl] = useState<string>('');
   const [ctaLabel, setCtaLabel] = useState('');
   const [ctaTab, setCtaTab] = useState<OverviewTargetTab>('reminders');
+  const [ctaUrl, setCtaUrl] = useState('');
+  const [origCtaUrl, setOrigCtaUrl] = useState('');
   const [isEnabled, setIsEnabled] = useState(true);
   const [savingSlide, setSavingSlide] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
@@ -152,6 +158,7 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
       image_url: imageUrl.trim() || null,
       cta_label: ctaLabel.trim(),
       cta_tab: ctaTab,
+      cta_url: ctaUrl.trim() || null,
       is_enabled: isEnabled,
       sort_order: 0,
       created_at: new Date().toISOString(),
@@ -167,6 +174,8 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
     setImageUrl('');
     setCtaLabel('');
     setCtaTab('reminders');
+    setCtaUrl('');
+    setOrigCtaUrl('');
     setIsEnabled(true);
     setErrorMsg(null);
   };
@@ -177,6 +186,8 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
     setDescription(slide.description);
     setImageUrl(slide.image_url || '');
     setCtaLabel(slide.cta_label || '');
+    setCtaUrl(slide.cta_url || '');
+    setOrigCtaUrl(slide.cta_url || '');
     setCtaTab(slide.cta_tab || 'dashboard');
     setIsEnabled(slide.is_enabled);
     setStatusMsg(null);
@@ -215,6 +226,8 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
         image_url: imageUrl.trim() || null,
         cta_label: ctaLabel.trim(),
         cta_tab: ctaTab,
+        // Only send the link when it changed (keeps older databases working).
+        ...(ctaUrl.trim() !== origCtaUrl ? { cta_url: ctaUrl.trim() || null } : {}),
         is_enabled: isEnabled,
       };
       if (editingId) {
@@ -558,6 +571,24 @@ export const AdminOverviewView: React.FC<AdminOverviewViewProps> = ({
                   </option>
                 ))}
               </select>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label htmlFor="slide-cta-url" className="block text-xs font-semibold text-[#000000] mb-1">
+                {bn ? 'বাটনের লিংক (ঐচ্ছিক, https:// বা / দিয়ে শুরু)' : 'Button link (optional, https:// or /path)'}
+              </label>
+              <input
+                id="slide-cta-url"
+                type="text"
+                maxLength={500}
+                value={ctaUrl}
+                onChange={(e) => setCtaUrl(e.target.value)}
+                placeholder="https://..."
+                className="w-full px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              />
+              <p className="text-[11px] text-[#000000] mt-1">
+                {bn ? 'লিংক দিলে বাটনটি লক্ষ্য পাতার বদলে এই লিংকে যাবে।' : 'If set, the button opens this link instead of the target section.'}
+              </p>
             </div>
           </div>
 

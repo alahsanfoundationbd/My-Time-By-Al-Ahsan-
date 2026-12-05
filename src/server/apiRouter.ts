@@ -25,6 +25,7 @@ import {
   sendWebPushToSubscription,
   verifyCronAuthorization,
 } from './dispatcher.js';
+import { registerExtendedRoutes } from './extendedRoutes.js';
 import {
   appendLogEntry,
   buildPrayerReminderSchedules,
@@ -54,7 +55,7 @@ import {
   writeLocalStore,
 } from './store.js';
 
-interface AuthedRequest extends Request {
+export interface AuthedRequest extends Request {
   owner?: {
     id: string;
     email: string;
@@ -159,6 +160,7 @@ async function requireOwner(
 const reminderInputSchema = z.object({
   title: z.string().trim().min(1).max(300),
   description: z.string().max(2000).optional().default(''),
+  notes: z.string().max(4000).optional(),
   category_name: z.string().trim().min(1).max(100).optional().default('General'),
   priority: z.enum(['low', 'medium', 'high']).optional().default('medium'),
   due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -568,6 +570,7 @@ export function createApiRouter(): express.Router {
           { data: logs, error: logErr },
           { data: appSettings, error: asErr },
           overviewData,
+          tasksResult,
         ] = await Promise.all([
           client
             .from('reminders')
@@ -613,7 +616,16 @@ export function createApiRouter(): express.Router {
             .eq('owner_id', owner.id)
             .maybeSingle(),
           ensureSupabaseOverviewDefaults(client, owner.id, canManage),
+          client
+            .from('tasks')
+            .select('*')
+            .eq('owner_id', owner.id)
+            .order('created_at', { ascending: false })
+            .limit(1000),
         ]);
+        if (tasksResult.error) {
+          console.warn('[MyTime Dashboard] Tasks unavailable (run migration 006):', tasksResult.error.message);
+        }
 
         const firstErr =
           remErr ||
@@ -661,6 +673,8 @@ export function createApiRouter(): express.Router {
           habitLogs: habitLogs || [],
           subscriptions: subscriptions || [],
           notificationLogs: logs || [],
+          tasks: tasksResult.error ? [] : tasksResult.data || [],
+          tasksAvailable: !tasksResult.error,
           capabilities: caps,
           todayInTimezone: today,
           overview: {
@@ -733,6 +747,8 @@ export function createApiRouter(): express.Router {
       notificationLogs: store.notification_logs.filter(
         (l) => l.owner_id === owner.id
       ),
+      tasks: (store.tasks || []).filter((t) => t.owner_id === owner.id),
+      tasksAvailable: true,
       capabilities: caps,
       todayInTimezone: today,
       overview: {
@@ -904,6 +920,7 @@ export function createApiRouter(): express.Router {
       category_id: null,
       title: input.title,
       description: input.description,
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
       category_name: input.category_name,
       priority: input.priority,
       due_date: input.due_date,
@@ -1983,9 +2000,20 @@ export function createApiRouter(): express.Router {
       .refine((v) => isSafeSlideImageUrl(v), 'Invalid or unsupported image URL/format.'),
     cta_label: z.string().trim().max(60).optional().default(''),
     cta_tab: z
-      .enum(['dashboard', 'reminders', 'prayer', 'calendar', 'notifications', 'settings', 'admin'])
+      .enum(['dashboard', 'reminders', 'prayer', 'calendar', 'notifications', 'settings', 'admin', 'tasks', 'analytics'])
       .optional()
       .default('dashboard'),
+    cta_url: z
+      .string()
+      .trim()
+      .max(500)
+      .nullable()
+      .optional()
+      .transform((v) => (v === undefined ? undefined : v ? v : null))
+      .refine(
+        (v) => v === undefined || v === null || /^https:\/\/[^\s]+$/.test(v) || /^\/[^\s/][^\s]*$|^\/$/.test(v),
+        'Link must start with https:// or /'
+      ),
     is_enabled: z.boolean().optional().default(true),
     sort_order: z.number().int().min(0).max(999).optional(),
   });
@@ -2085,6 +2113,8 @@ export function createApiRouter(): express.Router {
           image_url: parsed.data.image_url || null,
           cta_label: parsed.data.cta_label,
           cta_tab: parsed.data.cta_tab,
+          // Only send cta_url when set so databases without migration 006 keep working.
+          ...(parsed.data.cta_url ? { cta_url: parsed.data.cta_url } : {}),
           is_enabled: parsed.data.is_enabled,
           sort_order: sortOrder,
         })
@@ -2113,6 +2143,7 @@ export function createApiRouter(): express.Router {
       image_url: parsed.data.image_url || null,
       cta_label: parsed.data.cta_label,
       cta_tab: parsed.data.cta_tab,
+      cta_url: parsed.data.cta_url ?? null,
       is_enabled: parsed.data.is_enabled,
       sort_order: parsed.data.sort_order ?? maxSort + 1,
       created_at: nowIso,
@@ -2299,6 +2330,8 @@ export function createApiRouter(): express.Router {
     writeLocalStore(store);
     res.json(settings);
   });
+
+  registerExtendedRoutes(router, { requireOwner, getDbClient });
 
   // 13. Backup Export & Validated Restore
   router.get('/backup/export', requireOwner, async (req: AuthedRequest, res) => {

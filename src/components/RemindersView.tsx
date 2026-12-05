@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Check, Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Check, Edit2, Plus, Search, Trash2 } from 'lucide-react';
 import type { LanguageCode, PriorityLevel, Reminder } from '../types/mytime';
 import {
   TRANSLATIONS,
@@ -16,6 +16,7 @@ interface RemindersViewProps {
   onSnoozeReminder: (id: string, minutes: number) => Promise<void>;
   onToggleEnabled: (r: Reminder) => Promise<void>;
   onDeleteReminder: (id: string) => Promise<void>;
+  onArchiveReminder?: (id: string, archived: boolean) => Promise<void>;
 }
 
 const PRIORITY_RANK: Record<PriorityLevel, number> = {
@@ -33,12 +34,13 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   onSnoozeReminder,
   onToggleEnabled,
   onDeleteReminder,
+  onArchiveReminder,
 }) => {
   const t = TRANSLATIONS[language];
   const bn = language === 'bn';
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'pending' | 'overdue' | 'completed'
+    'all' | 'pending' | 'overdue' | 'completed' | 'archived'
   >('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | PriorityLevel>('all');
@@ -58,6 +60,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     const list = reminders.filter((r) => {
+      const isArchived = Boolean(r.archived_at);
+      if (statusFilter === 'archived') {
+        if (!isArchived) return false;
+      } else if (isArchived) {
+        return false;
+      }
       const isOverdue =
         (r.status === 'pending' || r.status === 'snoozed') && r.due_at_utc < nowIso;
       if (statusFilter === 'pending' && r.status === 'completed') return false;
@@ -112,7 +120,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center p-1 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
-            {(['all', 'pending', 'overdue', 'completed'] as const).map((tab) => {
+            {(['all', 'pending', 'overdue', 'completed', 'archived'] as const).map((tab) => {
               const active = statusFilter === tab;
               const label =
                 tab === 'all'
@@ -354,9 +362,23 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     <Edit2 className="w-4 h-4" aria-hidden="true" />
                   </button>
 
+                  {onArchiveReminder && (
+                    <button
+                      type="button"
+                      onClick={() => void onArchiveReminder(r.id, !r.archived_at)}
+                      aria-label={`${r.archived_at ? (bn ? 'আর্কাইভ থেকে ফেরান' : 'Unarchive') : bn ? 'আর্কাইভ' : 'Archive'} ${r.title}`}
+                      title={r.archived_at ? (bn ? 'আর্কাইভ থেকে ফেরান' : 'Unarchive') : bn ? 'আর্কাইভ' : 'Archive'}
+                      className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                    >
+                      {r.archived_at ? <ArchiveRestore className="w-4 h-4" aria-hidden="true" /> : <Archive className="w-4 h-4" aria-hidden="true" />}
+                    </button>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => onDeleteReminder(r.id)}
+                    onClick={() => {
+                      if (window.confirm(bn ? `"${r.title}" মুছে ফেলবেন?` : `Delete "${r.title}"?`)) void onDeleteReminder(r.id);
+                    }}
                     aria-label={`${t.delete} ${r.title}`}
                     className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
                   >

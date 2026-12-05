@@ -27,6 +27,7 @@ interface ReminderModalProps {
     id?: string;
     title: string;
     description: string;
+    notes?: string;
     due_date: string;
     due_time: string;
     timezone: string;
@@ -62,6 +63,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
   const t = TRANSLATIONS[language];
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  const [notes, setNotes] = useState('');
   const [dueDate, setDueDate] = useState(getTodayDateInTimezone(defaultTimezone));
   const [dueTime, setDueTime] = useState('09:00');
   const [categoryName, setCategoryName] = useState('General');
@@ -89,6 +91,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     if (initialReminder) {
       setTitle(initialReminder.title);
       setDescription(initialReminder.description);
+      setNotes(initialReminder.notes || '');
       setDueDate(initialReminder.due_date);
       setDueTime(initialReminder.due_time.slice(0, 5));
       setCategoryName(initialReminder.category_name);
@@ -108,6 +111,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
     } else {
       setTitle('');
       setDescription('');
+      setNotes('');
       setDueDate(getTodayDateInTimezone(defaultTimezone));
       setDueTime('09:00');
       setCategoryName(categories[0]?.name || 'General');
@@ -182,6 +186,8 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
         ...(initialReminder ? { id: initialReminder.id } : {}),
         title: title.trim(),
         description: description.trim(),
+        // Only send notes when changed so older databases without the column keep working.
+        ...(notes.trim() !== (initialReminder?.notes || '') ? { notes: notes.trim() } : {}),
         due_date: dueDate,
         due_time: dueTime,
         timezone: defaultTimezone,
@@ -265,6 +271,20 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
+              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="rem-notes" className="block text-sm font-semibold text-[#000000] mb-1">
+              {language === 'bn' ? 'নোট (ঐচ্ছিক)' : 'Notes (optional)'}
+            </label>
+            <textarea
+              id="rem-notes"
+              rows={2}
+              maxLength={4000}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
               className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
             />
           </div>

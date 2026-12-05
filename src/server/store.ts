@@ -11,6 +11,7 @@ import type {
   NotificationLog,
   NotificationSubscription,
   OverviewSettings,
+  Task,
   OverviewSlide,
   PrayerName,
   PrayerSettings,
@@ -54,6 +55,7 @@ export interface LocalDbSchema {
   app_settings: AppSettings[];
   overview_slides: OverviewSlide[];
   overview_settings: OverviewSettings[];
+  tasks?: Task[];
 }
 
 const DATA_DIR = process.env.VERCEL
@@ -246,6 +248,7 @@ function emptyStore(): LocalDbSchema {
     app_settings: [],
     overview_slides: [],
     overview_settings: [],
+    tasks: [],
   };
 }
 

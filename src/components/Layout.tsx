@@ -4,8 +4,11 @@ import {
   CalendarDays,
   Clock,
   Download,
+  BarChart3,
   LayoutDashboard,
   ListChecks,
+  ListTodo,
+  MoreHorizontal,
   LogOut,
   Moon,
   Plus,
@@ -25,7 +28,9 @@ export type ActiveTab =
   | 'calendar'
   | 'notifications'
   | 'settings'
-  | 'admin';
+  | 'admin'
+  | 'tasks'
+  | 'analytics';
 
 interface LayoutProps {
   activeTab: ActiveTab;
@@ -65,9 +70,11 @@ export const Layout: React.FC<LayoutProps> = ({
   }> = [
     { id: 'dashboard', label: t.navDashboard, shortLabel: language === 'bn' ? 'হোম' : 'Home', icon: LayoutDashboard },
     { id: 'reminders', label: t.navReminders, shortLabel: t.navReminders, icon: ListChecks },
+    { id: 'tasks', label: language === 'bn' ? 'টাস্ক' : 'Tasks', shortLabel: language === 'bn' ? 'টাস্ক' : 'Tasks', icon: ListTodo },
     { id: 'prayer', label: t.navPrayer, shortLabel: language === 'bn' ? 'নামাজ' : 'Prayer', icon: Moon },
     { id: 'calendar', label: t.navCalendar, shortLabel: language === 'bn' ? 'ক্যালেন্ডার' : 'Calendar', icon: CalendarDays },
     { id: 'notifications', label: t.navNotifications, shortLabel: language === 'bn' ? 'অ্যালার্ট' : 'Alerts', icon: Bell },
+    { id: 'analytics', label: language === 'bn' ? 'রিপোর্ট ও বিশ্লেষণ' : 'Analytics & Reports', shortLabel: language === 'bn' ? 'রিপোর্ট' : 'Reports', icon: BarChart3 },
     ...(canManageAdmin
       ? [
           {
@@ -81,7 +88,11 @@ export const Layout: React.FC<LayoutProps> = ({
     { id: 'settings', label: t.navSettings, shortLabel: t.navSettings, icon: Settings },
   ];
 
-  const mobileTabs = navItems.slice(0, 5);
+  const MOBILE_PRIMARY: ActiveTab[] = ['dashboard', 'reminders', 'tasks', 'calendar'];
+  const mobileTabs = navItems.filter((n) => MOBILE_PRIMARY.includes(n.id));
+  const mobileMore = navItems.filter((n) => !MOBILE_PRIMARY.includes(n.id));
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreActive = mobileMore.some((n) => n.id === activeTab);
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col lg:flex-row overflow-x-hidden">
@@ -251,7 +262,7 @@ export const Layout: React.FC<LayoutProps> = ({
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav
         aria-label="Mobile Bottom Navigation"
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FFFFFF] border-t border-[#4A90E2] grid grid-cols-5"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-30 h-14 bg-[#FFFFFF] border-t border-[#4A90E2] grid grid-cols-5 pb-[env(safe-area-inset-bottom)]"
       >
         {mobileTabs.map((item) => {
           const Icon = item.icon;
@@ -278,7 +289,52 @@ export const Layout: React.FC<LayoutProps> = ({
             </button>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreOpen((v) => !v)}
+          aria-expanded={moreOpen}
+          aria-controls="mobile-more-menu"
+          className={`flex flex-col items-center justify-center gap-0.5 text-[10px] font-semibold cursor-pointer ${
+            moreActive || moreOpen ? 'bg-[#4A90E2] text-[#FFFFFF]' : 'bg-[#FFFFFF] text-[#000000]'
+          }`}
+        >
+          <MoreHorizontal className={`w-4 h-4 ${moreActive || moreOpen ? 'text-[#FFFFFF]' : 'text-[#4A90E2]'}`} aria-hidden="true" />
+          <span>{language === 'bn' ? 'আরও' : 'More'}</span>
+        </button>
       </nav>
+
+      {moreOpen && (
+        <div className="lg:hidden fixed inset-0 z-40" onClick={() => setMoreOpen(false)}>
+          <div
+            id="mobile-more-menu"
+            role="menu"
+            className="absolute bottom-16 right-2 left-2 rounded-2xl border-2 border-[#4A90E2] bg-[#FFFFFF] p-2 grid grid-cols-3 gap-2 shadow-lg"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {mobileMore.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    onTabChange(item.id);
+                    setMoreOpen(false);
+                  }}
+                  className={`flex flex-col items-center gap-1 rounded-xl py-3 text-xs font-semibold cursor-pointer ${
+                    isActive ? 'bg-[#4A90E2] text-[#FFFFFF]' : 'bg-[#FFFFFF] text-[#000000] border border-[#4A90E2]'
+                  }`}
+                >
+                  <Icon className={`w-5 h-5 ${isActive ? 'text-[#FFFFFF]' : 'text-[#4A90E2]'}`} />
+                  {item.shortLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* iOS Safari Install Guide Modal */}
       {showIosGuide && (
