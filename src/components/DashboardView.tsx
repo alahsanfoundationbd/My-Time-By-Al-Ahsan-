@@ -25,7 +25,9 @@ import type {
   PrayerTimeLog,
   Reminder,
   SystemCapabilities,
+  Task,
 } from '../types/mytime';
+import { computeTaskStats } from '../utils/tasks';
 import {
   TRANSLATIONS,
   formatPrayerLabel,
@@ -46,6 +48,7 @@ interface DashboardViewProps {
   habitLogs: HabitLog[];
   notificationLogs: NotificationLog[];
   subscriptions: NotificationSubscription[];
+  tasks: Task[];
   appSettings: AppSettings | null;
   capabilities: SystemCapabilities;
   overviewSlides: OverviewSlide[];
@@ -62,6 +65,8 @@ interface DashboardViewProps {
     due_date: string;
     due_time: string;
   }) => Promise<void>;
+  onQuickAddTask: (title: string) => Promise<void>;
+  onToggleTask: (task: Task) => Promise<void>;
   onCompleteReminder: (id: string) => Promise<void>;
   onNavigate: (tab: ActiveTab) => void;
   onEditReminder: (r: Reminder) => void;
@@ -75,6 +80,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   habitLogs,
   notificationLogs,
   subscriptions,
+  tasks,
   appSettings,
   capabilities,
   overviewSlides,
@@ -87,6 +93,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   pushError,
   onEnablePush,
   onQuickAdd,
+  onQuickAddTask,
+  onToggleTask,
   onCompleteReminder,
   onNavigate,
   onEditReminder,
@@ -100,6 +108,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const [quickTime, setQuickTime] = useState('18:00');
   const [adding, setAdding] = useState(false);
   const [quickErr, setQuickErr] = useState<string | null>(null);
+  const [quickTaskTitle, setQuickTaskTitle] = useState('');
+  const [addingTask, setAddingTask] = useState(false);
+  const [taskErr, setTaskErr] = useState<string | null>(null);
   const [statsPeriod, setStatsPeriod] = useState<'daily' | 'weekly' | 'monthly'>('weekly');
 
   useEffect(() => {
@@ -144,6 +155,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   );
   const completedReminders = reminders.filter((r) => r.status === 'completed');
   const nextReminder = upcomingReminders[0] || activePending[0] || null;
+  const taskStats = computeTaskStats(tasks, todayStr, now);
+  const todayTasks = tasks
+    .filter((task) => task.due_date === todayStr)
+    .sort((a, b) => Number(a.completed) - Number(b.completed));
+  const openTasks = tasks.filter((task) => !task.completed);
 
   const todayTotal = todayReminders.length;
   const todayCompleted = todayReminders.filter(
@@ -335,6 +351,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       completed: Boolean(log?.completed),
     };
   });
+
+  const handleQuickTaskSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setTaskErr(null);
+    const title = quickTaskTitle.trim();
+    if (!title) return;
+    setAddingTask(true);
+    try {
+      await onQuickAddTask(title);
+      setQuickTaskTitle('');
+    } catch (err) {
+      setTaskErr(err instanceof Error ? err.message : 'Failed to add task.');
+    } finally {
+      setAddingTask(false);
+    }
+  };
 
   const handleQuickSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -587,7 +619,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             data-testid="metric-completed-tasks"
             className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
           >
-            {completedReminders.length}
+            {taskStats.completed}
           </div>
         </div>
         <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
@@ -596,12 +628,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             data-testid="metric-pending-tasks"
             className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
           >
-            {activePending.length}
+            {taskStats.pending}
           </div>
         </div>
         <div
           className={`rounded-2xl bg-[#FFFFFF] p-4 ${
-            overdueReminders.length > 0
+            taskStats.overdue > 0
               ? 'border-2 border-[#000000]'
               : 'border border-[#4A90E2]'
           }`}
@@ -611,7 +643,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             data-testid="metric-overdue-tasks"
             className="text-2xl font-bold font-mono text-[#000000] mt-1 tabular-nums"
           >
-            {overdueReminders.length}
+            {taskStats.overdue}
           </div>
         </div>
       </section>
@@ -830,6 +862,116 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <span>{adding ? '...' : t.save}</span>
           </button>
         </form>
+      </section>
+
+      {/* Today's Tasks + Quick Add Task */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+              <span>{t.todayTasks}</span>
+            </h2>
+            <button
+              type="button"
+              onClick={() => onNavigate('tasks')}
+              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+            >
+              {t.all} ({openTasks.length})
+            </button>
+          </div>
+
+          {todayTasks.length === 0 ? (
+            <p className="text-sm text-[#000000] py-4 text-center">
+              {t.noTasksToday}
+            </p>
+          ) : (
+            <ul className="divide-y divide-[#4A90E2]">
+              {todayTasks.slice(0, 6).map((task) => (
+                <li
+                  key={task.id}
+                  className="py-2.5 flex items-center justify-between gap-3"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onToggleTask(task)}
+                    className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer"
+                  >
+                    <span
+                      className={`w-5 h-5 rounded-md border-2 border-[#4A90E2] flex items-center justify-center shrink-0 ${
+                        task.completed
+                          ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                          : 'bg-[#FFFFFF] text-transparent'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </span>
+                    <span
+                      className={`text-sm font-semibold text-[#000000] truncate ${
+                        task.completed ? 'line-through' : ''
+                      }`}
+                    >
+                      {task.title}
+                    </span>
+                  </button>
+                  <span className="text-xs font-mono text-[#000000] shrink-0">
+                    {task.due_time ? task.due_time.slice(0, 5) : task.category_name}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="pt-2 border-t border-[#4A90E2]/30 text-xs font-mono text-[#000000] tabular-nums">
+            {t.taskProgress}: {taskStats.completed} / {taskStats.total} ·{' '}
+            {taskStats.completionRate}%
+          </div>
+        </div>
+
+        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+          <h2 className="text-base font-bold text-[#000000]">{t.quickAddTask}</h2>
+          {taskErr && (
+            <div role="alert" className="text-xs font-semibold text-[#000000]">
+              {taskErr}
+            </div>
+          )}
+          <form onSubmit={handleQuickTaskSubmit} className="flex items-center gap-2">
+            <input
+              type="text"
+              required
+              aria-label={t.quickAddTask}
+              placeholder={bn ? 'আজকের কাজ লিখুন...' : "Add today's task..."}
+              value={quickTaskTitle}
+              onChange={(e) => setQuickTaskTitle(e.target.value)}
+              className="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+            />
+            <button
+              type="submit"
+              disabled={addingTask}
+              aria-label={t.quickAddTask}
+              className="p-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] cursor-pointer disabled:opacity-60"
+            >
+              <Plus className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </form>
+
+          <div className="pt-2 border-t border-[#4A90E2]/30 space-y-1 text-xs text-[#000000]">
+            <div className="flex justify-between font-mono tabular-nums">
+              <span>{t.pendingTasks}</span>
+              <span>{taskStats.pending}</span>
+            </div>
+            <div className="flex justify-between font-mono tabular-nums">
+              <span>{t.overdueTasks}</span>
+              <span>{taskStats.overdue}</span>
+            </div>
+            <div className="flex justify-between font-mono tabular-nums">
+              <span>{t.todayTasks}</span>
+              <span>
+                {taskStats.todayCompleted} / {taskStats.today}
+              </span>
+            </div>
+          </div>
+        </div>
       </section>
 
       {/* Important Reminders + Recent Activity */}

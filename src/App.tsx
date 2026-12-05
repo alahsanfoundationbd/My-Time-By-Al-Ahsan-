@@ -18,6 +18,7 @@ import type {
   Reminder,
   ReminderSchedule,
   SystemCapabilities,
+  Task,
 } from './types/mytime';
 import {
   ApiError,
@@ -34,6 +35,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { Layout, type ActiveTab } from './components/Layout';
 import { DashboardView } from './components/DashboardView';
 import { RemindersView } from './components/RemindersView';
+import { TasksView } from './components/TasksView';
 import { ReminderModal } from './components/ReminderModal';
 import { PrayerView } from './components/PrayerView';
 import { CalendarHabitsView } from './components/CalendarHabitsView';
@@ -54,6 +56,7 @@ interface DashboardResponse {
   habitLogs: HabitLog[];
   subscriptions: NotificationSubscription[];
   notificationLogs: NotificationLog[];
+  tasks: Task[];
   capabilities: SystemCapabilities;
   overview?: OverviewPayload;
 }
@@ -518,6 +521,7 @@ export default function App() {
           habitLogs={data.habitLogs}
           notificationLogs={data.notificationLogs}
           subscriptions={data.subscriptions}
+          tasks={data.tasks || []}
           appSettings={data.appSettings}
           capabilities={data.capabilities}
           overviewSlides={overview.publishedSlides}
@@ -551,10 +555,65 @@ export default function App() {
             await apiRequest(`/api/reminders/${id}/complete`, { method: 'POST' });
             await refreshDashboard();
           }}
+          onToggleTask={async (task) => {
+            await apiRequest(`/api/tasks/${task.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ completed: !task.completed }),
+            });
+            await refreshDashboard();
+          }}
+          onQuickAddTask={async (title) => {
+            const today = new Intl.DateTimeFormat('en-CA', {
+              timeZone: tz,
+            }).format(new Date());
+            await apiRequest('/api/tasks', {
+              method: 'POST',
+              body: JSON.stringify({
+                title,
+                due_date: today,
+                priority: 'medium',
+                category_name: 'General',
+              }),
+            });
+            await refreshDashboard();
+          }}
           onNavigate={setActiveTab}
           onEditReminder={(r) => {
             setEditingReminder(r);
             setModalOpen(true);
+          }}
+        />
+      )}
+
+      {activeTab === 'tasks' && (
+        <TasksView
+          tasks={data.tasks || []}
+          today={new Intl.DateTimeFormat('en-CA', { timeZone: tz }).format(new Date())}
+          language={language}
+          onCreateTask={async (payload) => {
+            await apiRequest('/api/tasks', {
+              method: 'POST',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onUpdateTask={async (id, payload) => {
+            await apiRequest(`/api/tasks/${id}`, {
+              method: 'PATCH',
+              body: JSON.stringify(payload),
+            });
+            await refreshDashboard();
+          }}
+          onToggleTask={async (task) => {
+            await apiRequest(`/api/tasks/${task.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ completed: !task.completed }),
+            });
+            await refreshDashboard();
+          }}
+          onDeleteTask={async (id) => {
+            await apiRequest(`/api/tasks/${id}`, { method: 'DELETE' });
+            await refreshDashboard();
           }}
         />
       )}
@@ -626,6 +685,7 @@ export default function App() {
       {activeTab === 'calendar' && (
         <CalendarHabitsView
           reminders={data.reminders}
+          tasks={data.tasks || []}
           habits={data.habits}
           habitLogs={data.habitLogs}
           timezone={tz}
@@ -664,6 +724,13 @@ export default function App() {
                 log_date: payload.log_date,
                 completed: payload.completed,
               }),
+            });
+            await refreshDashboard();
+          }}
+          onToggleTask={async (task) => {
+            await apiRequest(`/api/tasks/${task.id}`, {
+              method: 'PATCH',
+              body: JSON.stringify({ completed: !task.completed }),
             });
             await refreshDashboard();
           }}

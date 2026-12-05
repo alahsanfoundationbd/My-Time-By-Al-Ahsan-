@@ -225,6 +225,52 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
           </div>
         </div>
 
+        {/* Live scheduler health (pg_cron dispatcher) */}
+        <div className="rounded-xl border border-[#4A90E2] p-3 text-xs font-mono space-y-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-[#000000]">
+              {bn ? 'সিডিউলার অবস্থা' : 'Background Scheduler'}
+            </span>
+            <span className="font-bold text-[#4A90E2]">
+              {!capabilities.cronConfigured
+                ? bn
+                  ? 'CRON_SECRET নেই'
+                  : 'CRON_SECRET missing'
+                : !diagnostics?.scheduler
+                ? bn
+                  ? 'স্থিতি পাওয়া যায়নি (মাইগ্রেশন ০০৬ চালান)'
+                  : 'Status unavailable (run migration 006)'
+                : diagnostics.scheduler.jobs.length === 0
+                ? bn
+                  ? 'সিডিউল করা নেই'
+                  : 'Not scheduled'
+                : diagnostics.scheduler.jobs[0].active
+                ? bn
+                  ? `সক্রিয় · ${diagnostics.scheduler.jobs[0].schedule}`
+                  : `Active · ${diagnostics.scheduler.jobs[0].schedule}`
+                : bn
+                ? 'নিষ্ক্রিয়'
+                : 'Inactive'}
+            </span>
+          </div>
+          {diagnostics?.scheduler?.recentRuns &&
+            diagnostics.scheduler.recentRuns.length > 0 && (
+              <div className="text-[#000000] truncate">
+                {bn ? 'সর্বশেষ রান' : 'Last run'}:{' '}
+                {diagnostics.scheduler.recentRuns[0].status} ·{' '}
+                {diagnostics.scheduler.recentRuns[0].start_time}
+              </div>
+            )}
+          {capabilities.storageMode === 'supabase' &&
+            (!diagnostics?.scheduler || diagnostics.scheduler.jobs.length === 0) && (
+              <div className="text-[#000000] leading-relaxed">
+                {bn
+                  ? 'Supabase SQL Editor-এ migration 006 চালিয়ে একবার mytime_configure_scheduler(url, CRON_SECRET) কল করুন।'
+                  : 'In Supabase SQL Editor run migration 006, then call mytime_configure_scheduler(url, CRON_SECRET) once.'}
+              </div>
+            )}
+        </div>
+
         {!pushKeyMatches && (
           <div className="p-3 rounded-xl border-2 border-[#000000] text-xs font-semibold text-[#000000]">
             {bn

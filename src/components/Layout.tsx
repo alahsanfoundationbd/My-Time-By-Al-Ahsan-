@@ -6,6 +6,7 @@ import {
   Download,
   LayoutDashboard,
   ListChecks,
+  ListTodo,
   LogOut,
   Moon,
   Plus,
@@ -20,6 +21,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 
 export type ActiveTab =
   | 'dashboard'
+  | 'tasks'
   | 'reminders'
   | 'prayer'
   | 'calendar'
@@ -64,6 +66,7 @@ export const Layout: React.FC<LayoutProps> = ({
     icon: React.ComponentType<{ className?: string }>;
   }> = [
     { id: 'dashboard', label: t.navDashboard, shortLabel: language === 'bn' ? 'হোম' : 'Home', icon: LayoutDashboard },
+    { id: 'tasks', label: t.navTasks, shortLabel: language === 'bn' ? 'কাজ' : 'Tasks', icon: ListTodo },
     { id: 'reminders', label: t.navReminders, shortLabel: t.navReminders, icon: ListChecks },
     { id: 'prayer', label: t.navPrayer, shortLabel: language === 'bn' ? 'নামাজ' : 'Prayer', icon: Moon },
     { id: 'calendar', label: t.navCalendar, shortLabel: language === 'bn' ? 'ক্যালেন্ডার' : 'Calendar', icon: CalendarDays },
@@ -81,7 +84,16 @@ export const Layout: React.FC<LayoutProps> = ({
     { id: 'settings', label: t.navSettings, shortLabel: t.navSettings, icon: Settings },
   ];
 
-  const mobileTabs = navItems.slice(0, 5);
+  const mobileTabIds: ActiveTab[] = [
+    'dashboard',
+    'tasks',
+    'reminders',
+    'calendar',
+    'notifications',
+  ];
+  const mobileTabs = mobileTabIds
+    .map((id) => navItems.find((item) => item.id === id))
+    .filter((item): item is (typeof navItems)[number] => Boolean(item));
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col lg:flex-row overflow-x-hidden">

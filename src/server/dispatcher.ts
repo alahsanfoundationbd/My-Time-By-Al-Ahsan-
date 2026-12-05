@@ -437,19 +437,60 @@ async function runSupabaseDispatcher(
     details: [],
   };
 
-  // Atomic FOR UPDATE SKIP LOCKED claim via Postgres RPC
-  const { data: claimedRows, error: claimError } = await admin.rpc(
-    'claim_due_notifications',
-    { p_now: nowIso, p_limit: 50 }
-  );
-  if (claimError) {
-    throw new Error(`Atomic claim RPC failed: ${claimError.message}`);
+  // Atomic FOR UPDATE SKIP LOCKED claim via Postgres RPC.
+  // The RPC claims rows for every user, so a single-owner manual dispatch must
+  // NOT use it: doing so would mark other users' due reminders as Processing
+  // and delay their delivery. Single-owner runs claim their own rows
+  // optimistically with a status guard instead.
+  let filtered: ReminderSchedule[] = [];
+
+  if (ownerIdFilter) {
+    const staleIso = new Date(now.getTime() - 5 * 60_000).toISOString();
+    const { data: candidates, error: candidateError } = await admin
+      .from('reminder_schedules')
+      .select('*')
+      .eq('owner_id', ownerIdFilter)
+      .lte('scheduled_at_utc', nowIso)
+      .in('status', ['Pending', 'Failed', 'Processing'])
+      .order('scheduled_at_utc', { ascending: true })
+      .limit(100);
+
+    if (candidateError) {
+      throw new Error(`Schedule query failed: ${candidateError.message}`);
+    }
+
+    for (const candidate of (candidates || []) as ReminderSchedule[]) {
+      const eligible =
+        candidate.status === 'Pending' ||
+        (candidate.status === 'Failed' &&
+          candidate.retry_count < candidate.max_retries) ||
+        (candidate.status === 'Processing' &&
+          Boolean(candidate.claimed_at) &&
+          new Date(candidate.claimed_at as string).toISOString() < staleIso);
+      if (!eligible) continue;
+
+      const { data: claimed } = await admin
+        .from('reminder_schedules')
+        .update({ status: 'Processing', claimed_at: nowIso, updated_at: nowIso })
+        .eq('id', candidate.id)
+        .eq('status', candidate.status)
+        .select('*')
+        .maybeSingle();
+
+      if (claimed) filtered.push(claimed as ReminderSchedule);
+      if (filtered.length >= 50) break;
+    }
+  } else {
+    const { data: claimedRows, error: claimError } = await admin.rpc(
+      'claim_due_notifications',
+      { p_now: nowIso, p_limit: 50 }
+    );
+    if (claimError) {
+      throw new Error(`Atomic claim RPC failed: ${claimError.message}`);
+    }
+    filtered = (claimedRows || []) as ReminderSchedule[];
   }
 
-  const schedules = (claimedRows || []) as ReminderSchedule[];
-  const filtered = ownerIdFilter
-    ? schedules.filter((s) => s.owner_id === ownerIdFilter)
-    : schedules;
   summary.claimedCount = filtered.length;
 
   for (const sch of filtered) {

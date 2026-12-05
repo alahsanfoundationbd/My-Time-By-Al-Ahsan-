@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit && tsc -p api/tsconfig.json --noEmit",
-    "test": "tsx --test src/utils/timezone.test.ts src/utils/backup.test.ts src/utils/api.test.ts"
+    "test": "tsx --test src/utils/timezone.test.ts src/utils/backup.test.ts src/utils/api.test.ts src/utils/tasks.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",

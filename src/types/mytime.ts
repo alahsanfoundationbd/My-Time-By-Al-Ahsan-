@@ -78,6 +78,31 @@ export interface ReminderSchedule {
   updated_at: string;
 }
 
+export interface Task {
+  id: string;
+  owner_id: string;
+  title: string;
+  description: string;
+  category_name: string;
+  priority: PriorityLevel;
+  due_date: string | null;
+  due_time: string | null;
+  completed: boolean;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskStats {
+  total: number;
+  pending: number;
+  completed: number;
+  overdue: number;
+  today: number;
+  todayCompleted: number;
+  completionRate: number;
+}
+
 export interface NotificationSubscription {
   id: string;
   owner_id: string;
@@ -251,7 +276,18 @@ export interface OverviewPayload {
   canManage: boolean;
 }
 
+export interface SchedulerStatus {
+  pgCronAvailable: boolean;
+  jobs: Array<{ jobname: string; schedule: string; active: boolean }>;
+  recentRuns: Array<{
+    status: string;
+    start_time: string;
+    return_message: string | null;
+  }>;
+}
+
 export interface NotificationDiagnostics {
+  scheduler?: SchedulerStatus | null;
   storageMode: 'supabase' | 'local';
   vapidConfigured: boolean;
   cronConfigured: boolean;

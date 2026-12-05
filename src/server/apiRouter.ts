@@ -12,6 +12,8 @@ import type {
   PrayerSettings,
   Profile,
   Reminder,
+  SchedulerStatus,
+  Task,
 } from '../types/mytime.js';
 import { validateBackupJson, buildBackupPayload } from '../utils/backup.js';
 import {
@@ -567,6 +569,7 @@ export function createApiRouter(): express.Router {
           { data: subscriptions, error: subErr },
           { data: logs, error: logErr },
           { data: appSettings, error: asErr },
+          { data: tasks, error: taskErr },
           overviewData,
         ] = await Promise.all([
           client
@@ -612,6 +615,12 @@ export function createApiRouter(): express.Router {
             .select('*')
             .eq('owner_id', owner.id)
             .maybeSingle(),
+          client
+            .from('tasks')
+            .select('*')
+            .eq('owner_id', owner.id)
+            .order('completed', { ascending: true })
+            .order('due_date', { ascending: true }),
           ensureSupabaseOverviewDefaults(client, owner.id, canManage),
         ]);
 
@@ -625,7 +634,8 @@ export function createApiRouter(): express.Router {
           hlErr ||
           subErr ||
           logErr ||
-          asErr;
+          asErr ||
+          taskErr;
         if (firstErr) {
           if (isSchemaOrPermissionError(firstErr)) {
             throw new SupabaseSchemaMissingError(
@@ -661,6 +671,7 @@ export function createApiRouter(): express.Router {
           habitLogs: habitLogs || [],
           subscriptions: subscriptions || [],
           notificationLogs: logs || [],
+          tasks: (tasks || []) as Task[],
           capabilities: caps,
           todayInTimezone: today,
           overview: {
@@ -733,6 +744,7 @@ export function createApiRouter(): express.Router {
       notificationLogs: store.notification_logs.filter(
         (l) => l.owner_id === owner.id
       ),
+      tasks: (store.tasks || []).filter((t) => t.owner_id === owner.id),
       capabilities: caps,
       todayInTimezone: today,
       overview: {
@@ -1463,6 +1475,177 @@ export function createApiRouter(): express.Router {
     res.json(log);
   });
 
+  // 10B. Tasks CRUD (real Supabase persistence, owner-scoped)
+  const taskInputSchema = z.object({
+    title: z.string().trim().min(1).max(300),
+    description: z.string().max(2000).optional().default(''),
+    priority: z.enum(['low', 'medium', 'high']).optional().default('medium'),
+    category_name: z.string().trim().min(1).max(100).optional().default('General'),
+    due_date: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional()
+      .default(null),
+    due_time: z
+      .string()
+      .regex(/^\d{2}:\d{2}(:\d{2})?$/)
+      .nullable()
+      .optional()
+      .default(null),
+    completed: z.boolean().optional(),
+  });
+
+  router.post('/tasks', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const parsed = taskInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task.' });
+      return;
+    }
+    const nowIso = new Date().toISOString();
+    const caps = getSystemCapabilities();
+    const input = parsed.data;
+
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { data: created, error } = await client
+        .from('tasks')
+        .insert({
+          owner_id: owner.id,
+          title: input.title,
+          description: input.description,
+          priority: input.priority,
+          category_name: input.category_name,
+          due_date: input.due_date,
+          due_time: input.due_time ? input.due_time.slice(0, 5) : null,
+          completed: input.completed ?? false,
+        })
+        .select('*')
+        .single();
+      if (error || !created) {
+        res.status(500).json({ error: error?.message || 'Failed to create task.' });
+        return;
+      }
+      res.status(201).json(created);
+      return;
+    }
+
+    const store = readLocalStore();
+    if (!store.tasks) store.tasks = [];
+    const task: Task = {
+      id: crypto.randomUUID(),
+      owner_id: owner.id,
+      title: input.title,
+      description: input.description,
+      priority: input.priority,
+      category_name: input.category_name,
+      due_date: input.due_date,
+      due_time: input.due_time ? input.due_time.slice(0, 5) : null,
+      completed: input.completed ?? false,
+      completed_at: input.completed ? nowIso : null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    store.tasks.push(task);
+    writeLocalStore(store);
+    res.status(201).json(task);
+  });
+
+  router.patch('/tasks/:id', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { id } = req.params;
+    const parsed = taskInputSchema.partial().safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task update.' });
+      return;
+    }
+    const patch = parsed.data;
+    const nowIso = new Date().toISOString();
+    const caps = getSystemCapabilities();
+
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const update: Record<string, unknown> = { ...patch };
+      if (patch.due_time !== undefined) {
+        update.due_time = patch.due_time ? patch.due_time.slice(0, 5) : null;
+      }
+      if (patch.completed !== undefined) {
+        update.completed_at = patch.completed ? nowIso : null;
+      }
+      const { data: updated, error } = await client
+        .from('tasks')
+        .update(update)
+        .eq('id', id)
+        .eq('owner_id', owner.id)
+        .select('*')
+        .single();
+      if (error || !updated) {
+        res.status(404).json({ error: error?.message || 'Task not found.' });
+        return;
+      }
+      res.json(updated);
+      return;
+    }
+
+    const store = readLocalStore();
+    const task = (store.tasks || []).find(
+      (t) => t.id === id && t.owner_id === owner.id
+    );
+    if (!task) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    Object.assign(task, patch, { updated_at: nowIso });
+    if (patch.completed !== undefined) {
+      task.completed_at = patch.completed ? nowIso : null;
+    }
+    if (patch.due_time !== undefined) {
+      task.due_time = patch.due_time ? patch.due_time.slice(0, 5) : null;
+    }
+    writeLocalStore(store);
+    res.json(task);
+  });
+
+  router.delete('/tasks/:id', requireOwner, async (req: AuthedRequest, res) => {
+    const owner = req.owner!;
+    const { id } = req.params;
+    const caps = getSystemCapabilities();
+
+    if (caps.supabaseConfigured) {
+      const client = getDbClient(req);
+      const { data: deleted, error } = await client
+        .from('tasks')
+        .delete()
+        .eq('id', id)
+        .eq('owner_id', owner.id)
+        .select('id')
+        .maybeSingle();
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      if (!deleted) {
+        res.status(404).json({ error: 'Task not found.' });
+        return;
+      }
+      res.json({ deleted: true });
+      return;
+    }
+
+    const store = readLocalStore();
+    const before = (store.tasks || []).length;
+    store.tasks = (store.tasks || []).filter(
+      (t) => !(t.id === id && t.owner_id === owner.id)
+    );
+    if (store.tasks.length === before) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    writeLocalStore(store);
+    res.json({ deleted: true });
+  });
+
   // 11. Web Push Subscriptions & Test Delivery
   router.post('/push/subscribe', requireOwner, async (req: AuthedRequest, res) => {
     const owner = req.owner!;
@@ -1850,7 +2033,22 @@ export function createApiRouter(): express.Router {
           .limit(50),
       ]);
 
+      let scheduler: SchedulerStatus | null = null;
+      const adminClient = getSupabaseAdmin();
+      if (adminClient) {
+        try {
+          const { data: schedulerData, error: schedulerError } =
+            await adminClient.rpc('mytime_scheduler_status');
+          if (!schedulerError && schedulerData) {
+            scheduler = schedulerData as SchedulerStatus;
+          }
+        } catch {
+          // Scheduler helper is optional until migration 006 is applied.
+        }
+      }
+
       const diag: NotificationDiagnostics = {
+        scheduler,
         storageMode: 'supabase',
         vapidConfigured: caps.vapidConfigured,
         cronConfigured: caps.cronConfigured,
@@ -1881,6 +2079,7 @@ export function createApiRouter(): express.Router {
     const logs = store.notification_logs.filter((l) => l.owner_id === owner.id);
 
     const diag: NotificationDiagnostics = {
+      scheduler: null,
       storageMode: 'local',
       vapidConfigured: caps.vapidConfigured,
       cronConfigured: caps.cronConfigured,

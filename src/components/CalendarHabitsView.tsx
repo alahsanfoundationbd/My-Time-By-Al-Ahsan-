@@ -13,6 +13,7 @@ import type {
   HabitLog,
   LanguageCode,
   Reminder,
+  Task,
 } from '../types/mytime';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
@@ -22,6 +23,7 @@ import {
 
 interface CalendarHabitsViewProps {
   reminders: Reminder[];
+  tasks: Task[];
   habits: Habit[];
   habitLogs: HabitLog[];
   timezone: string;
@@ -29,6 +31,7 @@ interface CalendarHabitsViewProps {
   onEditReminder: (r: Reminder) => void;
   onCompleteReminder: (id: string) => Promise<void>;
   onDeleteReminder: (id: string) => Promise<void>;
+  onToggleTask: (task: Task) => Promise<void>;
   onCreateHabit: (payload: {
     title: string;
     frequency: HabitFrequency;
@@ -47,6 +50,7 @@ const WEEKDAYS_BN = ['রবি', 'সোম', 'মঙ্গল', 'বুধ', '
 
 export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   reminders,
+  tasks,
   habits,
   habitLogs,
   timezone,
@@ -54,6 +58,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   onEditReminder,
   onCompleteReminder,
   onDeleteReminder,
+  onToggleTask,
   onCreateHabit,
   onDeleteHabit,
   onToggleHabit,
@@ -106,6 +111,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   const selectedDayReminders = reminders.filter(
     (r) => r.due_date === selectedDate
   );
+  const selectedDayTasks = tasks.filter((task) => task.due_date === selectedDate);
 
   const shiftMonth = (delta: number) => {
     const [y, m] = selectedDate.split('-').map(Number);
@@ -229,6 +235,8 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
             const dayItems = reminders.filter((r) => r.due_date === d);
             const pendingCount = dayItems.filter((r) => r.status !== 'completed').length;
             const doneCount = dayItems.filter((r) => r.status === 'completed').length;
+            const dayTasks = tasks.filter((task) => task.due_date === d);
+            const pendingTasks = dayTasks.filter((task) => !task.completed).length;
             const isSelected = d === selectedDate;
             const isToday = d === today;
             return (
@@ -260,6 +268,14 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                     : bn
                     ? '০ টি'
                     : '0'}
+                  {pendingTasks > 0 && (
+                    <span
+                      className="ml-1 font-bold"
+                      title={`${pendingTasks} ${bn ? 'টি কাজ' : 'tasks'}`}
+                    >
+                      · T{pendingTasks}
+                    </span>
+                  )}
                 </span>
               </button>
             );
@@ -327,6 +343,53 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
             </ul>
           )}
         </div>
+      </section>
+
+      {/* Selected Date Tasks */}
+      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+        <h3 className="text-sm font-bold text-[#000000] font-mono">
+          {bn ? 'কাজ' : 'Tasks'} · {selectedDate} ({selectedDayTasks.length})
+        </h3>
+        {selectedDayTasks.length === 0 ? (
+          <p className="text-sm text-[#000000]">
+            {bn ? 'এই তারিখে কোনো কাজ নেই।' : 'No tasks for this date.'}
+          </p>
+        ) : (
+          <ul className="divide-y divide-[#4A90E2]">
+            {selectedDayTasks.map((task) => (
+              <li
+                key={task.id}
+                className="py-2.5 flex items-center justify-between gap-3"
+              >
+                <button
+                  type="button"
+                  onClick={() => onToggleTask(task)}
+                  className="flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                >
+                  <span
+                    className={`w-5 h-5 rounded-md border-2 border-[#4A90E2] flex items-center justify-center shrink-0 ${
+                      task.completed
+                        ? 'bg-[#4A90E2] text-[#FFFFFF]'
+                        : 'bg-[#FFFFFF] text-transparent'
+                    }`}
+                  >
+                    <Check className="w-3.5 h-3.5" aria-hidden="true" />
+                  </span>
+                  <span
+                    className={`text-sm font-semibold text-[#000000] truncate ${
+                      task.completed ? 'line-through' : ''
+                    }`}
+                  >
+                    {task.title}
+                  </span>
+                </button>
+                <span className="text-xs font-mono text-[#000000] shrink-0">
+                  {task.due_time ? task.due_time.slice(0, 5) : task.category_name}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       {/* Habit & Routine Tracker */}
