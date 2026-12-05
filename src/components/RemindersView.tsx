@@ -105,7 +105,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="relative flex-1 max-w-md">
           <Search
-            className="w-4 h-4 text-[#4A90E2] absolute left-3.5 top-1/2 -translate-y-1/2"
+            className="w-4 h-4 text-primary absolute left-3.5 top-1/2 -translate-y-1/2"
             aria-hidden="true"
           />
           <input
@@ -114,12 +114,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
             placeholder={t.searchPlaceholder}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+            className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
           />
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center p-1 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+          <div className="flex items-center p-1 rounded-xl border border-gray-200 bg-white">
             {(['all', 'pending', 'overdue', 'completed', 'archived'] as const).map((tab) => {
               const active = statusFilter === tab;
               const label =
@@ -139,8 +139,8 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                   onClick={() => setStatusFilter(tab)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                     active
-                      ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                      : 'bg-[#FFFFFF] text-[#000000]'
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-gray-800'
                   }`}
                 >
                   {label}
@@ -152,7 +152,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           <button
             type="button"
             onClick={onNewReminder}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer whitespace-nowrap"
+            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer whitespace-nowrap transition hover:opacity-90"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>{t.newReminder}</span>
@@ -166,7 +166,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           aria-label={t.category}
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold"
+          className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold"
         >
           <option value="all">
             {t.category}: {t.all}
@@ -182,7 +182,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           aria-label={t.priority}
           value={priorityFilter}
           onChange={(e) => setPriorityFilter(e.target.value as 'all' | PriorityLevel)}
-          className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold"
+          className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold"
         >
           <option value="all">
             {t.priority}: {t.all}
@@ -198,7 +198,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
           onChange={(e) =>
             setSortBy(e.target.value as 'due_asc' | 'due_desc' | 'priority')
           }
-          className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold"
+          className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold"
         >
           <option value="due_asc">
             {bn ? 'সময়: আগে থেকে পরে' : 'Sort: Soonest First'}
@@ -220,32 +220,32 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
               setCategoryFilter('all');
               setPriorityFilter('all');
             }}
-            className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
+            className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer"
           >
             {bn ? 'ফিল্টার রিসেট' : 'Reset Filters'}
           </button>
         )}
 
-        <span className="text-xs font-mono text-[#000000] ml-auto tabular-nums">
+        <span className="text-xs font-mono text-gray-800 ml-auto tabular-nums">
           {filtered.length} / {reminders.length}
         </span>
       </div>
 
       {filtered.length === 0 ? (
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-10 text-center space-y-3">
-          <p className="text-sm text-[#000000]">
+        <div className="border border-gray-200 rounded-2xl bg-white p-10 text-center space-y-3 shadow-sm">
+          <p className="text-sm text-gray-800">
             {bn ? 'কোনো রিমাইন্ডার পাওয়া যায়নি।' : 'No reminders match your filter.'}
           </p>
           <button
             type="button"
             onClick={onNewReminder}
-            className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+            className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer transition hover:opacity-90"
           >
             {t.newReminder}
           </button>
         </div>
       ) : (
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] divide-y divide-[#4A90E2]">
+        <div className="border border-gray-200 rounded-2xl bg-white divide-y divide-gray-100">
           {filtered.map((r) => {
             const isOverdue =
               (r.status === 'pending' || r.status === 'snoozed') &&
@@ -258,7 +258,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`text-base font-bold text-[#000000] ${
+                      className={`text-base font-bold text-gray-800 ${
                         r.status === 'completed' ? 'line-through' : ''
                       }`}
                     >
@@ -266,9 +266,9 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     </span>
                   </div>
                   {r.description && (
-                    <p className="text-sm text-[#000000]">{r.description}</p>
+                    <p className="text-sm text-gray-800">{r.description}</p>
                   )}
-                  <div className="text-xs text-[#000000] font-mono flex flex-wrap items-center gap-x-2 gap-y-1">
+                  <div className="text-xs text-gray-800 font-mono flex flex-wrap items-center gap-x-2 gap-y-1">
                     <span>
                       {r.due_date} {r.due_time} ({r.timezone})
                     </span>
@@ -284,7 +284,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       {bn ? 'টি অ্যালার্ট' : 'alerts'}
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-semibold text-[#4A90E2]">
+                    <span className="font-semibold text-primary">
                       {isOverdue
                         ? bn
                           ? 'মেয়াদোত্তীর্ণ'
@@ -307,7 +307,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                         type="button"
                         onClick={() => onCompleteReminder(r.id)}
                         aria-label={`${t.complete} ${r.title}`}
-                        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+                        className="flex items-center gap-1 px-3 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer transition hover:opacity-90"
                       >
                         <Check className="w-3.5 h-3.5" aria-hidden="true" />
                         <span>{t.complete}</span>
@@ -320,12 +320,12 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                             setSnoozeTarget(snoozeTarget === r.id ? null : r.id)
                           }
                           aria-label={`${t.snooze} ${r.title}`}
-                          className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                          className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
                         >
                           {t.snooze}
                         </button>
                         {snoozeTarget === r.id && (
-                          <div className="absolute right-0 mt-1 z-20 w-32 border-2 border-[#4A90E2] rounded-xl bg-[#FFFFFF] p-1 space-y-1">
+                          <div className="absolute right-0 mt-1 z-20 w-32 border border-gray-100 rounded-xl bg-white p-1 space-y-1 shadow-lg">
                             {[5, 10, 30, 60].map((m) => (
                               <button
                                 key={m}
@@ -334,7 +334,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                                   setSnoozeTarget(null);
                                   await onSnoozeReminder(r.id, m);
                                 }}
-                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-mono text-[#000000] hover:bg-[#4A90E2] hover:text-[#FFFFFF] cursor-pointer"
+                                className="w-full text-left px-3 py-1.5 rounded-lg text-xs font-mono text-gray-800 hover:bg-primary hover:text-white cursor-pointer"
                               >
                                 +{m} min
                               </button>
@@ -346,7 +346,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onToggleEnabled(r)}
-                        className="px-3 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                        className="px-3 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
                       >
                         {r.is_enabled ? t.disable : t.enable}
                       </button>
@@ -357,7 +357,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                     type="button"
                     onClick={() => onEditReminder(r)}
                     aria-label={`${t.edit} ${r.title}`}
-                    className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                    className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                   >
                     <Edit2 className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -368,7 +368,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       onClick={() => void onArchiveReminder(r.id, !r.archived_at)}
                       aria-label={`${r.archived_at ? (bn ? 'আর্কাইভ থেকে ফেরান' : 'Unarchive') : bn ? 'আর্কাইভ' : 'Archive'} ${r.title}`}
                       title={r.archived_at ? (bn ? 'আর্কাইভ থেকে ফেরান' : 'Unarchive') : bn ? 'আর্কাইভ' : 'Archive'}
-                      className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                      className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                     >
                       {r.archived_at ? <ArchiveRestore className="w-4 h-4" aria-hidden="true" /> : <Archive className="w-4 h-4" aria-hidden="true" />}
                     </button>
@@ -380,7 +380,7 @@ export const RemindersView: React.FC<RemindersViewProps> = ({
                       if (window.confirm(bn ? `"${r.title}" মুছে ফেলবেন?` : `Delete "${r.title}"?`)) void onDeleteReminder(r.id);
                     }}
                     aria-label={`${t.delete} ${r.title}`}
-                    className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                    className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                   >
                     <Trash2 className="w-4 h-4" aria-hidden="true" />
                   </button>

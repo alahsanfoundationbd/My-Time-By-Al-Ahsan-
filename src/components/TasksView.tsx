@@ -177,9 +177,9 @@ export const TasksView: React.FC<TasksViewProps> = ({
 
   if (!tasksAvailable) {
     return (
-      <div className="border-2 border-[#4A90E2] rounded-2xl p-6 bg-[#FFFFFF]">
-        <h1 className="text-lg font-bold text-[#000000]">{bn ? 'টাস্ক' : 'Tasks'}</h1>
-        <p className="text-sm text-[#000000] mt-2">
+      <div className="border border-gray-200 rounded-2xl p-6 bg-white shadow-sm">
+        <h2 className="text-lg font-bold text-gray-800">{bn ? 'টাস্ক' : 'Tasks'}</h2>
+        <p className="text-sm text-gray-800 mt-2">
           {bn
             ? 'টাস্ক টেবিল এখনো ডাটাবেসে তৈরি হয়নি। supabase/migrations/006_tasks_admin_notification_hardening.sql চালাতে হবে।'
             : 'The tasks table does not exist yet. Run supabase/migrations/006_tasks_admin_notification_hardening.sql.'}
@@ -189,17 +189,17 @@ export const TasksView: React.FC<TasksViewProps> = ({
   }
 
   const inputCls =
-    'w-full rounded-xl border border-[#4A90E2] px-3 py-2 text-sm text-[#000000] bg-[#FFFFFF] focus:outline-none focus:ring-2 focus:ring-[#4A90E2]';
+    'w-full rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-800 bg-white focus:outline-none focus:ring-2 focus:ring-primary';
 
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-[#000000] flex items-center gap-2">
-            <ListTodo className="w-6 h-6 text-[#4A90E2]" aria-hidden="true" />
+          <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+            <ListTodo className="w-5 h-5 text-primary" aria-hidden="true" />
             {bn ? 'টাস্ক ম্যানেজমেন্ট' : 'Task Management'}
-          </h1>
-          <p className="text-sm text-[#000000]">
+          </h2>
+          <p className="text-sm text-gray-500">
             {bn
               ? `সম্পন্নের হার ${stats.completionRate}% · গড় অগ্রগতি ${stats.avgProgress}%`
               : `Completion ${stats.completionRate}% · Average progress ${stats.avgProgress}%`}
@@ -208,7 +208,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <button
           type="button"
           onClick={openCreate}
-          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer"
+          className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer transition hover:opacity-90"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
           {bn ? 'নতুন টাস্ক' : 'New Task'}
@@ -223,29 +223,29 @@ export const TasksView: React.FC<TasksViewProps> = ({
           { l: bn ? 'আজ শেষ করতে হবে' : 'Due today', v: stats.dueToday },
           { l: bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue', v: stats.overdue },
         ].map((m) => (
-          <div key={m.l} className="rounded-2xl border border-[#4A90E2] p-4 bg-[#FFFFFF]">
-            <div className="text-xs font-semibold text-[#000000]">{m.l}</div>
-            <div className="text-2xl font-bold text-[#000000]">{m.v}</div>
+          <div key={m.l} className="rounded-2xl border border-gray-200 p-4 bg-white shadow-sm">
+            <div className="text-xs font-semibold text-gray-800">{m.l}</div>
+            <div className="text-2xl font-bold text-gray-800">{m.v}</div>
           </div>
         ))}
       </section>
 
-      <div className="h-2 rounded-full bg-[#FFFFFF] border border-[#4A90E2] overflow-hidden" aria-hidden="true">
-        <div className="h-full bg-[#4A90E2] transition-all" style={{ width: `${stats.completionRate}%` }} />
+      <div className="h-2 rounded-full bg-white border border-gray-200 overflow-hidden" aria-hidden="true">
+        <div className="h-full bg-primary transition-all" style={{ width: `${stats.completionRate}%` }} />
       </div>
 
       {notice && (
-        <p role="status" className="text-sm font-semibold text-[#4A90E2]">
+        <p role="status" className="text-sm font-semibold text-primary">
           {notice}
         </p>
       )}
       {error && !formOpen && (
-        <p role="alert" className="text-sm font-semibold text-[#000000] border border-[#4A90E2] rounded-xl px-3 py-2">
+        <p role="alert" className="text-sm font-semibold text-gray-800 border border-gray-300 rounded-xl px-3 py-2">
           {error}
         </p>
       )}
 
-      <section className="border border-[#4A90E2] rounded-2xl p-4 bg-[#FFFFFF] space-y-3">
+      <section className="border border-gray-200 rounded-2xl p-4 bg-white space-y-3 shadow-sm">
         <div className="flex flex-wrap gap-2" role="tablist">
           {filters.map((f) => (
             <button
@@ -254,8 +254,8 @@ export const TasksView: React.FC<TasksViewProps> = ({
               role="tab"
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border border-[#4A90E2] cursor-pointer ${
-                filter === f.id ? 'bg-[#4A90E2] text-[#FFFFFF]' : 'bg-[#FFFFFF] text-[#000000]'
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 cursor-pointer ${
+                filter === f.id ? 'bg-primary text-white' : 'bg-white text-gray-800'
               }`}
             >
               {f.label}
@@ -266,7 +266,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
           <label className="relative md:col-span-1">
             <span className="sr-only">{bn ? 'খুঁজুন' : 'Search'}</span>
-            <Search className="w-4 h-4 text-[#4A90E2] absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
+            <Search className="w-4 h-4 text-primary absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -296,7 +296,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
       </section>
 
       {filtered.length === 0 ? (
-        <div className="border border-dashed border-[#4A90E2] rounded-2xl p-8 text-center text-sm text-[#000000]">
+        <div className="border border-dashed border-gray-200 rounded-2xl p-8 text-center text-sm text-gray-800 shadow-sm">
           {tasks.length === 0
             ? bn ? 'এখনো কোনো টাস্ক নেই। "নতুন টাস্ক" দিয়ে শুরু করুন।' : 'No tasks yet. Start with "New Task".'
             : bn ? 'এই ফিল্টারে কোনো টাস্ক নেই।' : 'No tasks match these filters.'}
@@ -307,7 +307,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
             const overdue = isTaskOverdue(t, today);
             const done = t.status === 'done';
             return (
-              <li key={t.id} className={`border rounded-2xl p-4 bg-[#FFFFFF] ${overdue ? 'border-2 border-[#4A90E2]' : 'border-[#4A90E2]'}`}>
+              <li key={t.id} className={`rounded-2xl p-4 bg-white shadow-sm transition hover:shadow-md ${overdue ? 'border border-red-200 ring-1 ring-red-100' : 'border border-gray-200'}`}>
                 <div className="flex items-start gap-3">
                   <button
                     type="button"
@@ -319,22 +319,22 @@ export const TasksView: React.FC<TasksViewProps> = ({
                       )
                     }
                     aria-label={done ? (bn ? 'আবার খুলুন' : 'Reopen') : bn ? 'সম্পন্ন করুন' : 'Mark complete'}
-                    className={`mt-0.5 w-6 h-6 rounded-lg border-2 border-[#4A90E2] flex items-center justify-center shrink-0 cursor-pointer ${done ? 'bg-[#4A90E2]' : 'bg-[#FFFFFF]'}`}
+                    className={`mt-0.5 w-6 h-6 rounded-lg border-2 border-gray-200 flex items-center justify-center shrink-0 cursor-pointer ${done ? 'bg-primary border-primary' : 'bg-white'}`}
                   >
-                    {done && <Check className="w-4 h-4 text-[#FFFFFF]" aria-hidden="true" />}
+                    {done && <Check className="w-4 h-4 text-white" aria-hidden="true" />}
                   </button>
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className={`text-sm font-bold text-[#000000] ${done ? 'line-through' : ''}`}>{t.title}</h3>
-                      {t.is_important && <Star className="w-4 h-4 text-[#4A90E2] fill-[#4A90E2]" aria-label={bn ? 'গুরুত্বপূর্ণ' : 'Important'} />}
-                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border border-[#4A90E2] text-[#000000]">
+                      <h3 className={`text-sm font-bold text-gray-800 ${done ? 'line-through' : ''}`}>{t.title}</h3>
+                      {t.is_important && <Star className="w-4 h-4 text-primary fill-[#4A90E2]" aria-label={bn ? 'গুরুত্বপূর্ণ' : 'Important'} />}
+                      <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border border-gray-300 text-gray-800">
                         {t.priority === 'high' ? (bn ? 'উচ্চ' : 'High') : t.priority === 'low' ? (bn ? 'নিম্ন' : 'Low') : bn ? 'মাঝারি' : 'Medium'}
                       </span>
-                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#4A90E2] text-[#FFFFFF]">{t.category_name}</span>
-                      {overdue && <span className="text-[10px] font-bold text-[#4A90E2]">{bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}</span>}
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary text-white">{t.category_name}</span>
+                      {overdue && <span className="text-[10px] font-bold text-primary">{bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}</span>}
                     </div>
-                    {t.description && <p className="text-xs text-[#000000] whitespace-pre-wrap">{t.description}</p>}
-                    <div className="text-xs text-[#000000]">
+                    {t.description && <p className="text-xs text-gray-800 whitespace-pre-wrap">{t.description}</p>}
+                    <div className="text-xs text-gray-800">
                       {bn ? 'শেষ তারিখ: ' : 'Due: '}
                       {t.due_date || (bn ? 'নেই' : 'none')}
                       {' · '}
@@ -355,12 +355,12 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         onKeyUp={(e) => commitProgress(t, Number(e.currentTarget.value))}
                         className="flex-1 accent-[#4A90E2]"
                       />
-                      <span className="text-xs font-mono w-10 text-right text-[#000000]">{t.progress}%</span>
+                      <span className="text-xs font-mono w-10 text-right text-gray-800">{t.progress}%</span>
                     </div>
                   </div>
                   <div className="flex flex-col gap-1">
                     {!t.archived_at && (
-                      <button type="button" onClick={() => openEdit(t)} aria-label={bn ? 'এডিট' : 'Edit'} className="p-2 rounded-lg border border-[#4A90E2] text-[#4A90E2] cursor-pointer">
+                      <button type="button" onClick={() => openEdit(t)} aria-label={bn ? 'এডিট' : 'Edit'} className="p-2 rounded-lg border border-gray-300 text-primary cursor-pointer">
                         <Edit2 className="w-4 h-4" aria-hidden="true" />
                       </button>
                     )}
@@ -375,7 +375,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                           )
                         }
                         aria-label={t.archived_at ? (bn ? 'ফেরান' : 'Restore') : bn ? 'আর্কাইভ' : 'Archive'}
-                        className="p-2 rounded-lg border border-[#4A90E2] text-[#4A90E2] cursor-pointer"
+                        className="p-2 rounded-lg border border-gray-300 text-primary cursor-pointer"
                       >
                         {t.archived_at ? <ArchiveRestore className="w-4 h-4" aria-hidden="true" /> : <Archive className="w-4 h-4" aria-hidden="true" />}
                       </button>
@@ -389,7 +389,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                         }
                       }}
                       aria-label={bn ? 'মুছুন' : 'Delete'}
-                      className="p-2 rounded-lg border border-[#4A90E2] text-[#000000] cursor-pointer"
+                      className="p-2 rounded-lg border border-gray-300 text-gray-800 cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -402,30 +402,30 @@ export const TasksView: React.FC<TasksViewProps> = ({
       )}
 
       {formOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="task-form-title" className="fixed inset-0 z-50 bg-[#000000]/40 flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <form onSubmit={submit} className="w-full sm:max-w-lg bg-[#FFFFFF] rounded-t-2xl sm:rounded-2xl border-2 border-[#4A90E2] p-5 space-y-3 max-h-[92vh] overflow-y-auto">
+        <div role="dialog" aria-modal="true" aria-labelledby="task-form-title" className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+          <form onSubmit={submit} className="w-full sm:max-w-lg bg-white rounded-t-2xl sm:rounded-2xl border border-gray-200 shadow-xl p-5 space-y-3 max-h-[92vh] overflow-y-auto">
             <div className="flex items-center justify-between">
-              <h2 id="task-form-title" className="text-lg font-bold text-[#000000]">
+              <h2 id="task-form-title" className="text-lg font-bold text-gray-800">
                 {editingId ? (bn ? 'টাস্ক এডিট' : 'Edit Task') : bn ? 'নতুন টাস্ক' : 'New Task'}
               </h2>
               <button type="button" onClick={() => setFormOpen(false)} aria-label={bn ? 'বন্ধ' : 'Close'} className="p-2 cursor-pointer">
-                <X className="w-5 h-5 text-[#000000]" aria-hidden="true" />
+                <X className="w-5 h-5 text-gray-800" aria-hidden="true" />
               </button>
             </div>
-            <label className="block text-xs font-semibold text-[#000000]">
+            <label className="block text-xs font-semibold text-gray-800">
               {bn ? 'নাম *' : 'Title *'}
               <input value={form.title} maxLength={300} onChange={(e) => setForm({ ...form, title: e.target.value })} className={`${inputCls} mt-1`} autoFocus />
             </label>
-            <label className="block text-xs font-semibold text-[#000000]">
+            <label className="block text-xs font-semibold text-gray-800">
               {bn ? 'বিবরণ' : 'Description'}
               <textarea value={form.description} maxLength={4000} rows={3} onChange={(e) => setForm({ ...form, description: e.target.value })} className={`${inputCls} mt-1`} />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block text-xs font-semibold text-[#000000]">
+              <label className="block text-xs font-semibold text-gray-800">
                 {bn ? 'শেষ তারিখ' : 'Due date'}
                 <input type="date" value={form.due_date || ''} onChange={(e) => setForm({ ...form, due_date: e.target.value || null })} className={`${inputCls} mt-1`} />
               </label>
-              <label className="block text-xs font-semibold text-[#000000]">
+              <label className="block text-xs font-semibold text-gray-800">
                 {bn ? 'ক্যাটাগরি' : 'Category'}
                 <input list="task-categories" value={form.category_name} maxLength={100} onChange={(e) => setForm({ ...form, category_name: e.target.value })} className={`${inputCls} mt-1`} />
                 <datalist id="task-categories">
@@ -434,7 +434,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   ))}
                 </datalist>
               </label>
-              <label className="block text-xs font-semibold text-[#000000]">
+              <label className="block text-xs font-semibold text-gray-800">
                 {bn ? 'অগ্রাধিকার' : 'Priority'}
                 <select value={form.priority} onChange={(e) => setForm({ ...form, priority: e.target.value as PriorityLevel })} className={`${inputCls} mt-1`}>
                   <option value="high">{bn ? 'উচ্চ' : 'High'}</option>
@@ -442,7 +442,7 @@ export const TasksView: React.FC<TasksViewProps> = ({
                   <option value="low">{bn ? 'নিম্ন' : 'Low'}</option>
                 </select>
               </label>
-              <label className="block text-xs font-semibold text-[#000000]">
+              <label className="block text-xs font-semibold text-gray-800">
                 {bn ? 'অবস্থা' : 'Status'}
                 <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value as TaskStatus })} className={`${inputCls} mt-1`}>
                   <option value="todo">{bn ? 'শুরু হয়নি' : 'To do'}</option>
@@ -451,20 +451,20 @@ export const TasksView: React.FC<TasksViewProps> = ({
                 </select>
               </label>
             </div>
-            <label className="block text-xs font-semibold text-[#000000]">
+            <label className="block text-xs font-semibold text-gray-800">
               {bn ? `অগ্রগতি: ${form.progress}%` : `Progress: ${form.progress}%`}
               <input type="range" min={0} max={100} step={5} value={form.progress} onChange={(e) => setForm({ ...form, progress: Number(e.target.value) })} className="w-full accent-[#4A90E2] mt-1" />
             </label>
-            <label className="flex items-center gap-2 text-sm text-[#000000]">
+            <label className="flex items-center gap-2 text-sm text-gray-800">
               <input type="checkbox" checked={form.is_important} onChange={(e) => setForm({ ...form, is_important: e.target.checked })} className="accent-[#4A90E2] w-4 h-4" />
               {bn ? 'গুরুত্বপূর্ণ টাস্ক' : 'Important task'}
             </label>
-            {error && <p role="alert" className="text-sm font-semibold text-[#000000]">{error}</p>}
+            {error && <p role="alert" className="text-sm font-semibold text-gray-800">{error}</p>}
             <div className="flex gap-2 pt-2">
-              <button type="button" onClick={() => setFormOpen(false)} className="flex-1 py-2.5 rounded-xl border border-[#4A90E2] text-sm font-semibold text-[#000000] cursor-pointer">
+              <button type="button" onClick={() => setFormOpen(false)} className="flex-1 py-2.5 rounded-xl border border-gray-300 text-sm font-semibold text-gray-800 cursor-pointer">
                 {bn ? 'বাতিল' : 'Cancel'}
               </button>
-              <button type="submit" disabled={busy} className="flex-1 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold disabled:opacity-50 cursor-pointer">
+              <button type="submit" disabled={busy} className="flex-1 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold disabled:opacity-50 cursor-pointer transition hover:opacity-90">
                 {busy ? '...' : bn ? 'সেভ করুন' : 'Save'}
               </button>
             </div>

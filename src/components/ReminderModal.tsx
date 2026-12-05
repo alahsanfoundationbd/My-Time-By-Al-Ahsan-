@@ -215,18 +215,18 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="reminder-modal-title"
-      className="fixed inset-0 z-50 bg-[#FFFFFF]/90 flex items-center justify-center p-4 overflow-y-auto"
+      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto"
     >
-      <div className="w-full max-w-2xl border-2 border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 my-8">
-        <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#4A90E2]">
-          <h2 id="reminder-modal-title" className="text-xl font-bold text-[#000000]">
+      <div className="w-full max-w-2xl border border-gray-200 rounded-2xl bg-white p-6 my-8 shadow-xl">
+        <div className="flex items-center justify-between pb-4 mb-5 border-b border-gray-100">
+          <h2 id="reminder-modal-title" className="text-xl font-bold text-gray-800">
             {initialReminder ? t.edit : t.newReminder}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={t.cancel}
-            className="p-2 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+            className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 cursor-pointer transition"
           >
             <X className="w-4 h-4" />
           </button>
@@ -235,7 +235,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
         {error && (
           <div
             role="alert"
-            className="mb-4 p-3 rounded-xl border-2 border-[#4A90E2] text-sm font-medium text-[#000000]"
+            className="mb-4 p-3 rounded-xl border border-red-200 bg-red-50 text-sm font-medium text-red-800"
           >
             {error}
           </div>
@@ -245,7 +245,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           <div>
             <label
               htmlFor="rem-title"
-              className="block text-sm font-semibold text-[#000000] mb-1"
+              className="block text-sm font-semibold text-gray-800 mb-1"
             >
               {t.title}
             </label>
@@ -255,14 +255,14 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               required
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
             />
           </div>
 
           <div>
             <label
               htmlFor="rem-desc"
-              className="block text-sm font-semibold text-[#000000] mb-1"
+              className="block text-sm font-semibold text-gray-800 mb-1"
             >
               {t.description}
             </label>
@@ -271,12 +271,12 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
             />
           </div>
 
           <div>
-            <label htmlFor="rem-notes" className="block text-sm font-semibold text-[#000000] mb-1">
+            <label htmlFor="rem-notes" className="block text-sm font-semibold text-gray-800 mb-1">
               {language === 'bn' ? 'নোট (ঐচ্ছিক)' : 'Notes (optional)'}
             </label>
             <textarea
@@ -285,7 +285,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               maxLength={4000}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+              className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
             />
           </div>
 
@@ -293,7 +293,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-date"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.date} ({defaultTimezone})
               </label>
@@ -303,13 +303,13 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 required
                 value={dueDate}
                 onChange={(e) => setDueDate(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-mono"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm font-mono"
               />
             </div>
             <div>
               <label
                 htmlFor="rem-time"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.time}
               </label>
@@ -319,7 +319,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 required
                 value={dueTime}
                 onChange={(e) => setDueTime(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-mono"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm font-mono"
               />
             </div>
           </div>
@@ -328,7 +328,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-category"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.category}
               </label>
@@ -336,7 +336,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 id="rem-category"
                 value={categoryName}
                 onChange={(e) => setCategoryName(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 {categories.map((c) => (
                   <option key={c.id} value={c.name}>
@@ -349,7 +349,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-priority"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.priority}
               </label>
@@ -357,7 +357,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 id="rem-priority"
                 value={priority}
                 onChange={(e) => setPriority(e.target.value as PriorityLevel)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 <option value="low">{language === 'bn' ? 'সাধারণ' : 'Low'}</option>
                 <option value="medium">{language === 'bn' ? 'মাঝারি' : 'Medium'}</option>
@@ -368,7 +368,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-repeat"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.repeat}
               </label>
@@ -376,7 +376,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 id="rem-repeat"
                 value={repeatType}
                 onChange={(e) => setRepeatType(e.target.value as RepeatType)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 <option value="none">{language === 'bn' ? 'একবার' : 'One Time'}</option>
                 <option value="daily">{language === 'bn' ? 'প্রতিদিন' : 'Every Day'}</option>
@@ -389,9 +389,9 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           </div>
 
           {repeatType === 'custom' && (
-            <div className="p-4 rounded-xl border border-[#4A90E2] space-y-3">
+            <div className="p-4 rounded-xl border border-gray-300 space-y-3">
               <div className="flex flex-wrap items-center gap-3">
-                <label className="text-xs font-semibold text-[#000000]">
+                <label className="text-xs font-semibold text-gray-800">
                   {language === 'bn' ? 'প্রতি' : 'Every'}
                 </label>
                 <input
@@ -401,13 +401,13 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                   value={repeatInterval}
                   onChange={(e) => setRepeatInterval(Math.max(1, Number(e.target.value)))}
                   aria-label="Repeat interval"
-                  className="w-20 px-2.5 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-mono"
+                  className="w-20 px-2.5 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm font-mono"
                 />
                 <select
                   value={repeatUnit}
                   onChange={(e) => setRepeatUnit(e.target.value as RepeatUnit)}
                   aria-label="Repeat unit"
-                  className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                  className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm"
                 >
                   <option value="days">{language === 'bn' ? 'দিন' : 'Days'}</option>
                   <option value="weeks">{language === 'bn' ? 'সপ্তাহ' : 'Weeks'}</option>
@@ -425,10 +425,10 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                           key={lbl}
                           type="button"
                           onClick={() => toggleWeekday(idx)}
-                          className={`px-2.5 py-1 rounded-lg border border-[#4A90E2] text-xs font-semibold cursor-pointer ${
+                          className={`px-2.5 py-1 rounded-lg border border-gray-200 text-xs font-semibold cursor-pointer ${
                             active
-                              ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                              : 'bg-[#FFFFFF] text-[#000000]'
+                              ? 'bg-primary text-white'
+                              : 'bg-white text-gray-800'
                           }`}
                         >
                           {lbl}
@@ -442,7 +442,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           )}
 
           <div>
-            <span className="block text-sm font-semibold text-[#000000] mb-2">
+            <span className="block text-sm font-semibold text-gray-800 mb-2">
               {t.advanceReminder}
             </span>
             <div className="flex flex-wrap gap-2 mb-2">
@@ -455,10 +455,10 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                       key={m}
                       type="button"
                       onClick={() => toggleAdvance(m)}
-                      className={`px-3 py-1.5 rounded-lg border border-[#4A90E2] text-xs font-medium cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-medium cursor-pointer ${
                         selected
-                          ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF] text-[#000000]'
+                          ? 'bg-primary text-white'
+                          : 'bg-white text-gray-800'
                       }`}
                     >
                       {formatOffsetLabel(m)}
@@ -474,12 +474,12 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 placeholder={language === 'bn' ? 'কাস্টম মিনিট' : 'Custom minutes'}
                 value={customAdvanceInput}
                 onChange={(e) => setCustomAdvanceInput(e.target.value)}
-                className="w-40 px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+                className="w-40 px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-xs font-mono"
               />
               <button
                 type="button"
                 onClick={addCustomAdvance}
-                className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
+                className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer"
               >
                 + {language === 'bn' ? 'যোগ' : 'Add'}
               </button>
@@ -490,7 +490,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-sound"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.soundPreference}
               </label>
@@ -500,7 +500,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 onChange={(e) =>
                   setSoundPreference(e.target.value as SoundPreference)
                 }
-                className="w-full px-3 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 <option value="default">Default System Sound</option>
                 <option value="chime">Chime (Web Audio when foregrounded)</option>
@@ -512,7 +512,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
             <div>
               <label
                 htmlFor="rem-recovery"
-                className="block text-sm font-semibold text-[#000000] mb-1"
+                className="block text-sm font-semibold text-gray-800 mb-1"
               >
                 {t.recoveryPolicy}
               </label>
@@ -522,7 +522,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
                 onChange={(e) =>
                   setRecoveryPolicy(e.target.value as RecoveryPolicy)
                 }
-                className="w-full px-3 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                className="w-full px-3 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
               >
                 <option value="skip_if_stale">
                   {language === 'bn' ? 'পুরোনো হলে বাদ দিন (১৫ মি.)' : 'Skip if stale (>15m)'}
@@ -538,7 +538,7 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
           </div>
 
           <div className="flex items-center justify-between pt-2">
-            <label className="flex items-center gap-2 text-sm font-medium text-[#000000] cursor-pointer">
+            <label className="flex items-center gap-2 text-sm font-medium text-gray-800 cursor-pointer">
               <input
                 type="checkbox"
                 checked={isEnabled}
@@ -552,14 +552,14 @@ export const ReminderModal: React.FC<ReminderModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="px-4 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm font-semibold cursor-pointer"
+                className="px-4 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm font-semibold cursor-pointer"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+                className="px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
               >
                 {saving ? '...' : t.save}
               </button>

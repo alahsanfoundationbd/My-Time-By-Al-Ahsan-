@@ -176,39 +176,39 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Notification Pipeline Diagnostics */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+          <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+            <Activity className="w-4 h-4 text-primary" aria-hidden="true" />
             <span>
               {bn ? 'নোটিফিকেশন পাইপলাইন ডায়াগনস্টিকস' : 'Notification Pipeline Diagnostics'}
             </span>
           </h2>
-          <span className="text-xs font-mono text-[#4A90E2]">
+          <span className="text-xs font-mono text-primary">
             {capabilities.storageMode.toUpperCase()} MODE
           </span>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 text-xs font-mono">
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">Browser Push</div>
-            <div className="font-bold text-[#4A90E2] mt-1">
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">Browser Push</div>
+            <div className="font-bold text-primary mt-1">
               {pushSupported ? 'Supported' : 'Unsupported'}
             </div>
           </div>
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">Permission</div>
-            <div className="font-bold text-[#4A90E2] mt-1">{pushPermission}</div>
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">Permission</div>
+            <div className="font-bold text-primary mt-1">{pushPermission}</div>
           </div>
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">Service Worker</div>
-            <div className="font-bold text-[#4A90E2] mt-1">
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">Service Worker</div>
+            <div className="font-bold text-primary mt-1">
               {pushSwReady ? 'Active' : 'Not Active'}
             </div>
           </div>
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">VAPID Keys</div>
-            <div className="font-bold text-[#4A90E2] mt-1">
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">VAPID Keys</div>
+            <div className="font-bold text-primary mt-1">
               {capabilities.vapidConfigured
                 ? pushKeyMatches
                   ? 'Configured'
@@ -216,22 +216,22 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
                 : 'Missing'}
             </div>
           </div>
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">Active Devices</div>
-            <div className="font-bold text-[#4A90E2] mt-1 tabular-nums">
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">Active Devices</div>
+            <div className="font-bold text-primary mt-1 tabular-nums">
               {diagnostics?.activeSubscriptionsCount ?? activeSubs.length}
             </div>
           </div>
-          <div className="border border-[#4A90E2] rounded-xl p-3">
-            <div className="text-[#000000]">Cron Auth</div>
-            <div className="font-bold text-[#4A90E2] mt-1">
+          <div className="border border-gray-300 rounded-xl p-3">
+            <div className="text-gray-800">Cron Auth</div>
+            <div className="font-bold text-primary mt-1">
               {capabilities.cronConfigured ? 'Configured' : 'Missing'}
             </div>
           </div>
         </div>
 
         {!pushKeyMatches && (
-          <div className="p-3 rounded-xl border-2 border-[#000000] text-xs font-semibold text-[#000000]">
+          <div className="p-3 rounded-xl border border-red-200 bg-red-50 text-xs font-semibold text-red-800">
             {bn
               ? 'সার্ভারের VAPID Key পরিবর্তিত হয়েছে। নিচের "নোটিফিকেশন চালু করুন" বাটনে ক্লিক করে ব্রাউজার সাবস্ক্রিপশন রিফ্রেশ করুন।'
               : 'Server VAPID public key differs from this browser subscription. Click Enable Notifications below to re-subscribe cleanly.'}
@@ -240,14 +240,14 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
       </section>
 
       {/* Web Push Device & Action Controls */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-bold text-[#000000] flex items-center gap-2">
-              <Bell className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <Bell className="w-5 h-5 text-primary" aria-hidden="true" />
               <span>{t.notificationStatus}</span>
             </h2>
-            <p className="text-xs text-[#000000] font-mono mt-1">
+            <p className="text-xs text-gray-800 font-mono mt-1">
               Pending Slots: {diagnostics?.pendingSchedulesCount ?? schedules.filter((s) => s.status === 'Pending').length} ·
               Sent (24h): {diagnostics?.sentLast24hCount ?? 0} ·
               Failed: {diagnostics?.failedSchedulesCount ?? 0}
@@ -259,7 +259,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
               type="button"
               disabled={pushBusy}
               onClick={onEnablePush}
-              className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer disabled:opacity-60"
+              className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
             >
               {t.enableNotifications}
             </button>
@@ -268,7 +268,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
                 type="button"
                 disabled={pushBusy}
                 onClick={onUnsubscribePush}
-                className="px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                className="px-4 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
               >
                 {t.disable}
               </button>
@@ -277,7 +277,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
               type="button"
               disabled={runningAction}
               onClick={handleTest}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.testNotification}</span>
@@ -286,38 +286,38 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
               type="button"
               disabled={runningAction}
               onClick={handleScheduleTest}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
             >
-              <Clock className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+              <Clock className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>{bn ? '১০ সেকেন্ডের টেস্ট শিডিউল' : 'Schedule +10s Test'}</span>
             </button>
             <button
               type="button"
               disabled={runningAction}
               onClick={handleDispatch}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
             >
-              <Play className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+              <Play className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
               <span>{t.dispatchNow}</span>
             </button>
           </div>
         </div>
 
         {pushPermission === 'denied' && (
-          <div className="p-3 rounded-xl border border-[#4A90E2] text-xs text-[#000000]">
+          <div className="p-3 rounded-xl border border-gray-300 text-xs text-gray-800">
             {t.permissionDeniedHelp}
           </div>
         )}
         {(pushError || actionStatus) && (
           <div
             role="status"
-            className="p-3 rounded-xl border-2 border-[#4A90E2] text-xs font-medium text-[#000000]"
+            className="p-3 rounded-xl border border-blue-200 bg-blue-50 text-xs font-medium text-blue-900"
           >
             {pushError || actionStatus}
           </div>
         )}
 
-        <div className="text-xs text-[#000000] pt-2 border-t border-[#4A90E2]">
+        <div className="text-xs text-gray-800 pt-2 border-t border-gray-100">
           {bn
             ? 'নোট: Web Push নোটিফিকেশনের সাউন্ড ব্রাউজার ও অ্যান্ড্রয়েড/iOS সিস্টেম নীতির ওপর নির্ভরশীল; ব্যাকগ্রাউন্ড ডেলিভারির জন্য সিঙ্গেল Supabase pg_cron সিডিউলার (/api/cron/dispatch) ব্যবহৃত হয়।'
             : 'Note: Closed-browser Web Push delivery uses the single pg_cron -> /api/cron/dispatch pipeline and OS notification sound policies.'}
@@ -326,24 +326,24 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
 
       {/* Registered Devices List */}
       {subscriptions.length > 0 && (
-        <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
-          <h3 className="text-sm font-bold text-[#000000]">
+        <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-3 shadow-sm">
+          <h3 className="text-sm font-bold text-gray-800">
             {bn ? 'নিবন্ধিত ডিভাইসসমূহ' : 'Registered Push Devices'} ({subscriptions.length})
           </h3>
-          <div className="divide-y divide-[#4A90E2]">
+          <div className="divide-y divide-gray-100">
             {subscriptions.map((sub) => (
               <div
                 key={sub.id}
                 className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-mono"
               >
                 <div className="min-w-0">
-                  <div className="font-bold text-[#000000]">{sub.device_label}</div>
-                  <div className="text-[#000000] truncate max-w-md">{sub.endpoint}</div>
+                  <div className="font-bold text-gray-800">{sub.device_label}</div>
+                  <div className="text-gray-800 truncate max-w-md">{sub.endpoint}</div>
                   {sub.failure_reason && (
-                    <div className="text-[#000000]">Last failure: {sub.failure_reason}</div>
+                    <div className="text-gray-800">Last failure: {sub.failure_reason}</div>
                   )}
                 </div>
-                <span className="font-bold text-[#4A90E2]">
+                <span className="font-bold text-primary">
                   {sub.is_active ? 'Active' : 'Expired/Inactive'}
                 </span>
               </div>
@@ -353,7 +353,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
       )}
 
       {/* Logs & Delivery Filter */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-1.5">
             {FILTERS.map((f) => (
@@ -361,10 +361,10 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
                 key={f}
                 type="button"
                 onClick={() => setFilter(f)}
-                className={`px-3 py-1.5 rounded-lg border border-[#4A90E2] text-xs font-semibold cursor-pointer ${
+                className={`px-3 py-1.5 rounded-lg border border-gray-200 text-xs font-semibold cursor-pointer ${
                   filter === f
-                    ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] text-[#000000]'
+                    ? 'bg-primary text-white'
+                    : 'bg-white text-gray-800'
                 }`}
               >
                 {f}
@@ -375,39 +375,39 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
           <button
             type="button"
             onClick={onClearHistory}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
           >
-            <Trash2 className="w-3.5 h-3.5 text-[#4A90E2]" aria-hidden="true" />
+            <Trash2 className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>{t.clearHistory}</span>
           </button>
         </div>
 
         {combinedItems.length === 0 ? (
-          <p className="text-sm text-[#000000] py-6 text-center">
+          <p className="text-sm text-gray-800 py-6 text-center">
             {bn
               ? 'এই ফিল্টারে কোনো নোটিফিকেশন নেই।'
               : 'No notification entries for this filter.'}
           </p>
         ) : (
-          <div className="divide-y divide-[#4A90E2]">
+          <div className="divide-y divide-gray-100">
             {combinedItems.map((item) => (
               <div
                 key={item.id}
                 className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="min-w-0 space-y-1">
-                  <div className="text-sm font-bold text-[#000000]">
+                  <div className="text-sm font-bold text-gray-800">
                     {item.title}
                   </div>
-                  <div className="text-xs text-[#000000]">{item.message}</div>
-                  <div className="text-xs font-mono text-[#000000]">
+                  <div className="text-xs text-gray-800">{item.message}</div>
+                  <div className="text-xs font-mono text-gray-800">
                     UTC: {item.scheduled_time_utc} · Status:{' '}
-                    <span className="font-bold text-[#4A90E2]">
+                    <span className="font-bold text-primary">
                       {deliveryStateLabel(item, language === 'bn')}
                     </span>
                   </div>
                   {item.error_info && (
-                    <div className="text-xs font-mono text-[#000000]">
+                    <div className="text-xs font-mono text-gray-800">
                       Error: {item.error_info}
                     </div>
                   )}
@@ -417,7 +417,7 @@ export const NotificationCenterView: React.FC<NotificationCenterViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onRetrySchedule(item.scheduleId!)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer shrink-0"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer shrink-0"
                   >
                     <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
                     <span>{t.retryFailed}</span>

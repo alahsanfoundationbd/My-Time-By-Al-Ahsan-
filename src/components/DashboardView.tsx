@@ -397,22 +397,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   };
 
   const tasksWidget = (
-    <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4" aria-labelledby="dash-tasks-title">
+    <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm" aria-labelledby="dash-tasks-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="dash-tasks-title" className="text-base font-bold text-[#000000] flex items-center gap-2">
-          <ListTodo className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+        <h2 id="dash-tasks-title" className="text-base font-bold text-gray-800 flex items-center gap-2">
+          <ListTodo className="w-5 h-5 text-primary" aria-hidden="true" />
           {bn ? 'আজকের টাস্ক' : "Today's Tasks"}
         </h2>
         <button
           type="button"
           onClick={() => onNavigate('tasks')}
-          className="text-xs font-semibold text-[#4A90E2] underline cursor-pointer"
+          className="text-xs font-semibold text-primary underline cursor-pointer"
         >
           {bn ? 'সব টাস্ক দেখুন' : 'View all tasks'}
         </button>
       </div>
       {!tasksAvailable ? (
-        <p className="text-sm text-[#000000]">
+        <p className="text-sm text-gray-800">
           {bn ? 'টাস্ক ফিচার চালু করতে ডাটাবেস মাইগ্রেশন 006 প্রয়োজন।' : 'Tasks need database migration 006.'}
         </p>
       ) : (
@@ -424,9 +424,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               { label: bn ? 'বাকি' : 'Pending', value: taskStats.pending },
               { label: bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue', value: taskStats.overdue },
             ].map((m) => (
-              <div key={m.label} className="rounded-xl border border-[#4A90E2] px-3 py-2">
-                <div className="text-xs text-[#000000]">{m.label}</div>
-                <div className="text-xl font-bold text-[#000000]">{m.value}</div>
+              <div key={m.label} className="rounded-xl border border-gray-300 px-3 py-2">
+                <div className="text-xs text-gray-800">{m.label}</div>
+                <div className="text-xl font-bold text-gray-800">{m.value}</div>
               </div>
             ))}
           </div>
@@ -438,40 +438,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               onChange={(e) => setTaskTitle(e.target.value)}
               placeholder={bn ? 'দ্রুত টাস্ক যোগ করুন (আজকের জন্য)' : 'Quick add task (due today)'}
               maxLength={300}
-              className="flex-1 min-w-0 rounded-xl border border-[#4A90E2] px-3 py-2 text-sm text-[#000000] bg-[#FFFFFF]"
+              className="flex-1 min-w-0 rounded-xl border border-gray-300 px-3 py-2 text-sm text-gray-800 bg-white"
             />
             <button
               type="submit"
               disabled={taskBusy || !taskTitle.trim()}
-              className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold disabled:opacity-50 cursor-pointer flex items-center gap-1"
+              className="px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold disabled:opacity-50 cursor-pointer flex items-center gap-1 transition hover:opacity-90"
             >
               <Plus className="w-4 h-4" aria-hidden="true" />
               {taskBusy ? '...' : bn ? 'যোগ' : 'Add'}
             </button>
           </form>
-          {taskErr && <p role="alert" className="text-xs font-semibold text-[#000000]">{taskErr}</p>}
+          {taskErr && <p role="alert" className="text-xs font-semibold text-gray-800">{taskErr}</p>}
           {todaysTasks.length === 0 ? (
-            <p className="text-sm text-[#000000]">{bn ? 'আজকের জন্য কোনো বাকি টাস্ক নেই।' : 'No pending tasks for today.'}</p>
+            <p className="text-sm text-gray-800">{bn ? 'আজকের জন্য কোনো বাকি টাস্ক নেই।' : 'No pending tasks for today.'}</p>
           ) : (
             <ul className="space-y-2">
               {todaysTasks.map((task) => (
-                <li key={task.id} className="flex items-center gap-3 rounded-xl border border-[#4A90E2] px-3 py-2">
+                <li key={task.id} className="flex items-center gap-3 rounded-xl border border-gray-300 px-3 py-2">
                   <button
                     type="button"
                     onClick={() => void onToggleTask(task)}
                     aria-label={bn ? `${task.title} সম্পন্ন করুন` : `Complete ${task.title}`}
-                    className="w-5 h-5 rounded-md border-2 border-[#4A90E2] shrink-0 cursor-pointer hover:bg-[#4A90E2]"
+                    className="w-5 h-5 rounded-md border-2 border-gray-200 shrink-0 cursor-pointer hover:bg-primary"
                   />
                   <div className="min-w-0 flex-1">
-                    <div className="text-sm font-semibold text-[#000000] truncate">{task.title}</div>
-                    <div className="text-xs text-[#000000]">
+                    <div className="text-sm font-semibold text-gray-800 truncate">{task.title}</div>
+                    <div className="text-xs text-gray-800">
                       {task.due_date || (bn ? 'তারিখ নেই' : 'No date')}
                       {isTaskOverdue(task, todayStr) && (
-                        <span className="ml-2 font-bold text-[#4A90E2]">{bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}</span>
+                        <span className="ml-2 font-bold text-primary">{bn ? 'মেয়াদোত্তীর্ণ' : 'Overdue'}</span>
                       )}
                     </div>
                   </div>
-                  <span className="text-xs font-mono text-[#000000]">{task.progress}%</span>
+                  <span className="text-xs font-mono text-gray-800">{task.progress}%</span>
                 </li>
               ))}
             </ul>
@@ -501,28 +501,30 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     today: (
       <>
 <section className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <div className="lg:col-span-2 border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 flex flex-col justify-between gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="mt-hero relative overflow-hidden lg:col-span-2 rounded-3xl p-6 sm:p-8 flex flex-col justify-between gap-5 text-white shadow-lg" aria-live="polite">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 right-24 h-40 w-40 rounded-full bg-white/5" />
+          <div className="relative flex flex-wrap items-start justify-between gap-4">
             <div>
-              <div className="text-xs font-semibold text-[#4A90E2] mb-1">
+              <div className="text-sm opacity-90 mb-1">
                 {tz}
               </div>
               <div
                 data-testid="live-clock"
-                className="text-3xl lg:text-4xl font-bold font-mono text-[#000000] tabular-nums"
+                className="text-4xl sm:text-5xl font-bold font-mono tracking-wide tabular-nums"
               >
                 {formattedClock}
               </div>
-              <div className="text-sm text-[#000000] mt-1">{formattedDate}</div>
+              <div className="text-sm sm:text-base opacity-95 mt-2">{formattedDate}</div>
             </div>
 
             <div className="sm:text-right">
-              <span className="text-xs font-semibold text-[#4A90E2]">
+              <span className="text-xs font-medium opacity-90">
                 {t.notificationStatus}
               </span>
-              <div className="mt-1 flex items-center sm:justify-end gap-2">
-                <Bell className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
-                <span className="text-sm font-semibold text-[#000000]">
+              <div className="mt-1.5 inline-flex items-center sm:justify-end gap-2 rounded-full bg-white/15 px-3 py-1.5">
+                <Bell className="w-4 h-4 text-blue-100" aria-hidden="true" />
+                <span className="text-sm font-semibold">
                   {pushReady
                     ? t.permissionGranted
                     : pushPermission === 'denied'
@@ -533,9 +535,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
 
-          <div className="pt-4 border-t border-[#4A90E2] flex flex-wrap items-center justify-between gap-4">
+          <div className="relative rounded-2xl bg-white/10 p-4 ring-1 ring-white/15 flex flex-wrap items-center justify-between gap-4">
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-semibold text-[#4A90E2]">
+              <div className="text-xs font-medium opacity-90">
                 {t.nextReminder}
               </div>
               {nextReminder ? (
@@ -543,17 +545,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <button
                     type="button"
                     onClick={() => onEditReminder(nextReminder)}
-                    className="text-left text-base font-bold text-[#000000] hover:underline cursor-pointer truncate block max-w-full"
+                    className="text-left text-lg font-bold hover:underline cursor-pointer truncate block max-w-full"
                   >
                     {nextReminder.title}
                   </button>
-                  <div className="text-xs text-[#000000] font-mono mt-0.5">
+                  <div className="text-xs opacity-90 font-mono mt-0.5">
                     {nextReminder.due_date} · {nextReminder.due_time} ·{' '}
                     {formatPriorityLabel(nextReminder.priority, language)}
                   </div>
                 </div>
               ) : (
-                <div className="text-sm text-[#000000] mt-1">
+                <div className="text-sm font-medium mt-1">
                   {t.noNextReminder}
                 </div>
               )}
@@ -563,7 +565,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => onCompleteReminder(nextReminder.id)}
-                className="px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer whitespace-nowrap"
+                className="px-4 py-2 rounded-lg bg-white text-primary text-sm font-semibold cursor-pointer whitespace-nowrap shadow-sm transition hover:bg-blue-50"
               >
                 {t.complete}
               </button>
@@ -572,22 +574,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Daily Progress Ring Card */}
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-6 flex items-center justify-between gap-4">
+        <div className="border border-gray-200 rounded-2xl bg-white p-6 flex items-center justify-between gap-4 shadow-sm">
           <div>
-            <h2 className="text-base font-bold text-[#000000]">
+            <h2 className="text-base font-bold text-gray-800">
               {t.dailyProgress}
             </h2>
-            <p className="text-xs text-[#000000] mt-1 font-mono tabular-nums">
+            <p className="text-xs text-gray-800 mt-1 font-mono tabular-nums">
               {todayCompleted} / {todayTotal}{' '}
               {bn ? 'আজকে সম্পন্ন' : 'completed today'}
             </p>
-            <p className="text-xs text-[#4A90E2] mt-1 font-mono tabular-nums">
+            <p className="text-xs text-primary mt-1 font-mono tabular-nums">
               {overallCompletionRate}% {bn ? 'সামগ্রিক হার' : 'overall rate'}
             </p>
             <button
               type="button"
               onClick={() => onNavigate('reminders')}
-              className="mt-3 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer"
+              className="mt-3 px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer"
             >
               {t.navReminders}
             </button>
@@ -599,8 +601,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               cy="46"
               r={radius}
               fill="none"
-              stroke="#4A90E2"
-              strokeOpacity="0.25"
+              stroke="#DBEAFE"
               strokeWidth="8"
             />
             <circle
@@ -619,10 +620,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               x="46"
               y="50"
               textAnchor="middle"
-              fill="#000000"
+              fill="#1F2937"
               fontSize="16"
               fontWeight="700"
-              fontFamily="JetBrains Mono, monospace"
+              fontFamily="Poppins, sans-serif"
             >
               {progressPct}%
             </text>
@@ -632,14 +633,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       </>
     ),
     pushBanner: !pushReady && (
-        <section className="border-2 border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="border border-gray-200 rounded-2xl bg-white p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
           <div className="flex items-start gap-3">
-            <BellRing className="w-6 h-6 text-[#4A90E2] shrink-0 mt-0.5" aria-hidden="true" />
+            <BellRing className="w-6 h-6 text-primary shrink-0 mt-0.5" aria-hidden="true" />
             <div>
-              <h2 className="text-base font-bold text-[#000000]">
+              <h2 className="text-base font-bold text-gray-800">
                 {t.enableNotifications}
               </h2>
-              <p className="text-xs text-[#000000] mt-1">
+              <p className="text-xs text-gray-800 mt-1">
                 {pushPermission === 'denied'
                   ? t.permissionDeniedHelp
                   : bn
@@ -647,14 +648,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   : 'Enable Web Push so background reminders reach your device even when the browser is closed.'}
               </p>
               {!capabilities.vapidConfigured && (
-                <p className="text-xs font-medium text-[#4A90E2] mt-1">
+                <p className="text-xs font-medium text-primary mt-1">
                   {bn
                     ? 'সার্ভারে VAPID Key কনফিগার বাকি রয়েছে (.env / Vercel Secrets)।'
                     : 'Server VAPID keys are not configured yet in environment variables.'}
                 </p>
               )}
               {pushError && (
-                <p className="text-xs font-semibold text-[#000000] mt-1">
+                <p className="text-xs font-semibold text-gray-800 mt-1">
                   {pushError}
                 </p>
               )}
@@ -665,7 +666,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             type="button"
             disabled={pushBusy}
             onClick={onEnablePush}
-            className="px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60"
+            className="px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-60 transition hover:opacity-90"
           >
             {pushBusy ? '...' : t.enableNotifications}
           </button>
@@ -677,62 +678,62 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         aria-label="Key Metrics"
         className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3"
       >
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
-          <div className="text-xs font-medium text-[#000000]">{t.totalReminders}</div>
+        <div className="border border-gray-200 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-gray-800">{t.totalReminders}</div>
           <div
             data-testid="metric-total-reminders"
-            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-primary mt-1 tabular-nums"
           >
             {totalReminders}
           </div>
         </div>
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
-          <div className="text-xs font-medium text-[#000000]">{t.todayReminders}</div>
+        <div className="border border-gray-200 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-gray-800">{t.todayReminders}</div>
           <div
             data-testid="metric-today-reminders"
-            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-primary mt-1 tabular-nums"
           >
             {todayTotal}
           </div>
         </div>
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
-          <div className="text-xs font-medium text-[#000000]">{t.upcomingReminders}</div>
+        <div className="border border-gray-200 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-gray-800">{t.upcomingReminders}</div>
           <div
             data-testid="metric-upcoming-reminders"
-            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-primary mt-1 tabular-nums"
           >
             {upcomingReminders.length}
           </div>
         </div>
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
-          <div className="text-xs font-medium text-[#000000]">{t.completedTasks}</div>
+        <div className="border border-gray-200 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-gray-800">{t.completedTasks}</div>
           <div
             data-testid="metric-completed-tasks"
-            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-primary mt-1 tabular-nums"
           >
             {completedReminders.length}
           </div>
         </div>
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-4">
-          <div className="text-xs font-medium text-[#000000]">{t.pendingTasks}</div>
+        <div className="border border-gray-200 rounded-2xl bg-white p-4 shadow-sm">
+          <div className="text-xs font-medium text-gray-800">{t.pendingTasks}</div>
           <div
             data-testid="metric-pending-tasks"
-            className="text-2xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-primary mt-1 tabular-nums"
           >
             {activePending.length}
           </div>
         </div>
         <div
-          className={`rounded-2xl bg-[#FFFFFF] p-4 ${
+          className={`rounded-2xl bg-white p-4 shadow-sm ${
             overdueReminders.length > 0
-              ? 'border-2 border-[#000000]'
-              : 'border border-[#4A90E2]'
+              ? 'border border-red-200 bg-red-50'
+              : 'border border-gray-200'
           }`}
         >
-          <div className="text-xs font-medium text-[#000000]">{t.overdueTasks}</div>
+          <div className="text-xs font-medium text-gray-800">{t.overdueTasks}</div>
           <div
             data-testid="metric-overdue-tasks"
-            className="text-2xl font-bold font-mono text-[#000000] mt-1 tabular-nums"
+            className="text-2xl font-bold font-mono text-gray-800 mt-1 tabular-nums"
           >
             {overdueReminders.length}
           </div>
@@ -742,14 +743,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ),
     productivity: (
       <>
-<section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-5">
+<section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+          <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+            <BarChart3 className="w-5 h-5 text-primary" aria-hidden="true" />
             <span>{t.productivityAnalytics}</span>
           </h2>
 
-          <div className="flex items-center p-1 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+          <div className="flex items-center p-1 rounded-xl border border-gray-200 bg-white">
             {(['daily', 'weekly', 'monthly'] as const).map((p) => (
               <button
                 key={p}
@@ -757,8 +758,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 onClick={() => setStatsPeriod(p)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                   statsPeriod === p
-                    ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                    : 'bg-[#FFFFFF] text-[#000000]'
+                    ? 'bg-primary text-white'
+                    : 'bg-white text-gray-800'
                 }`}
               >
                 {p === 'daily'
@@ -773,63 +774,63 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Summary Rates */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="border border-[#4A90E2] rounded-xl p-3.5">
-            <div className="text-xs text-[#000000]">
+          <div className="border border-gray-300 rounded-xl p-3.5">
+            <div className="text-xs text-gray-800">
               {bn ? 'কাজ সম্পন্নের হার' : 'Task Completion Rate'}
             </div>
-            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+            <div className="text-xl font-bold font-mono text-primary mt-1 tabular-nums">
               {periodStats.completionRate}%
             </div>
-            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+            <div className="text-[11px] font-mono text-gray-800 mt-0.5 tabular-nums">
               {periodStats.completed} / {periodStats.total} {bn ? 'টি' : 'tasks'}
             </div>
           </div>
 
-          <div className="border border-[#4A90E2] rounded-xl p-3.5">
-            <div className="text-xs text-[#000000]">
+          <div className="border border-gray-300 rounded-xl p-3.5">
+            <div className="text-xs text-gray-800">
               {bn ? 'নামাজের ধারাবাহিকতা' : 'Prayer Consistency'}
             </div>
-            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+            <div className="text-xl font-bold font-mono text-primary mt-1 tabular-nums">
               {periodStats.prayerRate}%
             </div>
-            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+            <div className="text-[11px] font-mono text-gray-800 mt-0.5 tabular-nums">
               {periodStats.prayersDone} {bn ? 'ওয়াক্ত আদায়' : 'prayers logged'}
             </div>
           </div>
 
-          <div className="border border-[#4A90E2] rounded-xl p-3.5">
-            <div className="text-xs text-[#000000]">
+          <div className="border border-gray-300 rounded-xl p-3.5">
+            <div className="text-xs text-gray-800">
               {bn ? 'অভ্যাস ও রুটিন' : 'Habit Adherence'}
             </div>
-            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+            <div className="text-xl font-bold font-mono text-primary mt-1 tabular-nums">
               {periodStats.habitRate}%
             </div>
-            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+            <div className="text-[11px] font-mono text-gray-800 mt-0.5 tabular-nums">
               {periodStats.periodHabitLogs} {bn ? 'টি চেক-ইন' : 'check-ins'}
             </div>
           </div>
 
-          <div className="border border-[#4A90E2] rounded-xl p-3.5">
-            <div className="text-xs text-[#000000]">
+          <div className="border border-gray-300 rounded-xl p-3.5">
+            <div className="text-xs text-gray-800">
               {bn ? 'বাকি / চলমান কাজ' : 'Active in Period'}
             </div>
-            <div className="text-xl font-bold font-mono text-[#4A90E2] mt-1 tabular-nums">
+            <div className="text-xl font-bold font-mono text-primary mt-1 tabular-nums">
               {periodStats.pending}
             </div>
-            <div className="text-[11px] font-mono text-[#000000] mt-0.5 tabular-nums">
+            <div className="text-[11px] font-mono text-gray-800 mt-0.5 tabular-nums">
               {overdueReminders.length} {bn ? 'টি মেয়াদোত্তীর্ণ' : 'overdue total'}
             </div>
           </div>
         </div>
 
         {/* 7-Day Activity Bar Chart + Category Breakdown */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-[#4A90E2]/30">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 pt-2 border-t border-gray-200">
           <div className="lg:col-span-7 space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-[#000000]">
+              <span className="font-bold text-gray-800">
                 {bn ? 'গত ৭ দিনের কাজের পরিসংখ্যান' : 'Last 7 Days Activity'}
               </span>
-              <span className="font-mono text-[#4A90E2]">
+              <span className="font-mono text-primary">
                 {bn ? 'মোট বনাম সম্পন্ন' : 'Total vs Completed'}
               </span>
             </div>
@@ -843,22 +844,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     key={day.date}
                     className="flex flex-col items-center justify-end h-full gap-1"
                   >
-                    <div className="text-[10px] font-mono text-[#000000] tabular-nums">
+                    <div className="text-[10px] font-mono text-gray-800 tabular-nums">
                       {day.completed}/{day.total}
                     </div>
-                    <div className="w-full max-w-[32px] h-20 flex items-end justify-center gap-0.5 border-b border-[#4A90E2]">
+                    <div className="w-full max-w-[32px] h-20 flex items-end justify-center gap-0.5 border-b border-gray-100">
                       <div
                         style={{ height: `${Math.max(4, totalHeight)}%` }}
-                        className="w-2.5 bg-[#4A90E2]/30 rounded-t"
+                        className="w-2.5 bg-primary/30 rounded-t"
                         title={`Total: ${day.total}`}
                       />
                       <div
                         style={{ height: `${day.completed > 0 ? Math.max(8, doneHeight) : 0}%` }}
-                        className="w-2.5 bg-[#4A90E2] rounded-t"
+                        className="w-2.5 bg-primary rounded-t"
                         title={`Completed: ${day.completed}`}
                       />
                     </div>
-                    <div className="text-[11px] font-mono text-[#000000] tabular-nums">
+                    <div className="text-[11px] font-mono text-gray-800 tabular-nums">
                       {day.label}
                     </div>
                   </div>
@@ -868,11 +869,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="lg:col-span-5 space-y-2.5">
-            <div className="text-xs font-bold text-[#000000]">
+            <div className="text-xs font-bold text-gray-800">
               {bn ? 'ক্যাটাগরি অনুযায়ী অগ্রগতি' : 'Category Breakdown'}
             </div>
             {categoryStats.length === 0 ? (
-              <p className="text-xs text-[#000000]">
+              <p className="text-xs text-gray-800">
                 {bn ? 'কোনো ডেটা নেই।' : 'No reminder categories yet.'}
               </p>
             ) : (
@@ -883,17 +884,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   return (
                     <div key={cat.name} className="space-y-1">
                       <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-[#000000] truncate">
+                        <span className="font-semibold text-gray-800 truncate">
                           {cat.name}
                         </span>
-                        <span className="font-mono text-[#000000] tabular-nums">
+                        <span className="font-mono text-gray-800 tabular-nums">
                           {cat.completed}/{cat.total} ({pct}%)
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#4A90E2]/20 overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-primary/20 overflow-hidden">
                         <div
                           style={{ width: `${pct}%` }}
-                          className="h-full bg-[#4A90E2] rounded-full"
+                          className="h-full bg-primary rounded-full"
                         />
                       </div>
                     </div>
@@ -908,12 +909,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     ),
     quickAdd: (
       <>
-<section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5">
-        <h2 className="text-base font-bold text-[#000000] mb-3">
+<section className="border border-gray-200 rounded-2xl bg-white p-5 shadow-sm">
+        <h2 className="text-base font-bold text-gray-800 mb-3">
           {t.quickAdd}
         </h2>
         {quickErr && (
-          <div role="alert" className="mb-3 text-xs font-semibold text-[#000000]">
+          <div role="alert" className="mb-3 text-xs font-semibold text-gray-800">
             {quickErr}
           </div>
         )}
@@ -928,7 +929,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             placeholder={bn ? 'রিমাইন্ডার লিখুন...' : 'Enter reminder title...'}
             value={quickTitle}
             onChange={(e) => setQuickTitle(e.target.value)}
-            className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+            className="sm:col-span-2 px-3.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
           />
           <div className="grid grid-cols-2 gap-2">
             <input
@@ -937,7 +938,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-label={t.date}
               value={quickDate}
               onChange={(e) => setQuickDate(e.target.value)}
-              className="px-2.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+              className="px-2.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-mono"
             />
             <input
               type="time"
@@ -945,13 +946,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               aria-label={t.time}
               value={quickTime}
               onChange={(e) => setQuickTime(e.target.value)}
-              className="px-2.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+              className="px-2.5 py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-mono"
             />
           </div>
           <button
             type="submit"
             disabled={adding}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>{adding ? '...' : t.save}</span>
@@ -963,29 +964,29 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     important: (
       <>
 <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.importantReminders}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('reminders')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.all}
             </button>
           </div>
 
           {importantReminders.length === 0 ? (
-            <p className="text-sm text-[#000000] py-4 text-center">
+            <p className="text-sm text-gray-800 py-4 text-center">
               {bn
                 ? 'কোনো জরুরি বা মেয়াদোত্তীর্ণ রিমাইন্ডার নেই।'
                 : 'No overdue or high-priority reminders right now.'}
             </p>
           ) : (
-            <ul className="divide-y divide-[#4A90E2]">
+            <ul className="divide-y divide-gray-100">
               {importantReminders.map((rem) => {
                 const isOverdue = rem.due_at_utc < nowIso;
                 return (
@@ -998,12 +999,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       onClick={() => onEditReminder(rem)}
                       className="text-left min-w-0 flex-1 cursor-pointer"
                     >
-                      <div className="text-sm font-semibold text-[#000000] truncate">
+                      <div className="text-sm font-semibold text-gray-800 truncate">
                         {rem.title}
                       </div>
-                      <div className="text-xs text-[#000000] font-mono mt-0.5">
+                      <div className="text-xs text-gray-800 font-mono mt-0.5">
                         {rem.due_date} · {rem.due_time} ·{' '}
-                        <span className="font-bold text-[#4A90E2]">
+                        <span className="font-bold text-primary">
                           {isOverdue
                             ? bn
                               ? 'মেয়াদোত্তীর্ণ'
@@ -1015,7 +1016,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onCompleteReminder(rem.id)}
-                      className="px-3 py-1.5 rounded-lg bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer shrink-0"
+                      className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer shrink-0 transition hover:opacity-90"
                     >
                       {t.complete}
                     </button>
@@ -1026,36 +1027,36 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           )}
         </div>
 
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Activity className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.recentActivity}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.navNotifications}
             </button>
           </div>
 
           {recentActivity.length === 0 ? (
-            <p className="text-sm text-[#000000] py-4 text-center">
+            <p className="text-sm text-gray-800 py-4 text-center">
               {bn ? 'কোনো সাম্প্রতিক কার্যক্রম নেই।' : 'No recent activity recorded yet.'}
             </p>
           ) : (
-            <ul className="divide-y divide-[#4A90E2]">
+            <ul className="divide-y divide-gray-100">
               {recentActivity.map((act) => (
                 <li key={act.id} className="py-2.5 flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#000000] truncate">
+                    <div className="text-sm font-semibold text-gray-800 truncate">
                       {act.title}
                     </div>
-                    <div className="text-xs text-[#000000] truncate">{act.meta}</div>
+                    <div className="text-xs text-gray-800 truncate">{act.meta}</div>
                   </div>
-                  <span className="text-xs font-mono font-semibold text-[#4A90E2] shrink-0">
+                  <span className="text-xs font-mono font-semibold text-primary shrink-0">
                     {act.kind}
                   </span>
                 </li>
@@ -1069,27 +1070,27 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     upcoming: (
       <>
 <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <Clock className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Clock className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.upcomingReminders}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('reminders')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.all}
             </button>
           </div>
 
           {upcomingReminders.length === 0 ? (
-            <p className="text-sm text-[#000000] py-6 text-center">
+            <p className="text-sm text-gray-800 py-6 text-center">
               {t.noNextReminder}
             </p>
           ) : (
-            <ul className="divide-y divide-[#4A90E2]">
+            <ul className="divide-y divide-gray-100">
               {upcomingReminders.slice(0, 5).map((rem) => (
                 <li
                   key={rem.id}
@@ -1100,10 +1101,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     onClick={() => onEditReminder(rem)}
                     className="text-left min-w-0 flex-1 cursor-pointer"
                   >
-                    <div className="text-sm font-semibold text-[#000000] truncate">
+                    <div className="text-sm font-semibold text-gray-800 truncate">
                       {rem.title}
                     </div>
-                    <div className="text-xs text-[#000000] font-mono mt-0.5">
+                    <div className="text-xs text-gray-800 font-mono mt-0.5">
                       {rem.due_date} · {rem.due_time} · {rem.category_name}
                     </div>
                   </button>
@@ -1111,7 +1112,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     type="button"
                     onClick={() => onCompleteReminder(rem.id)}
                     aria-label={`${t.complete} ${rem.title}`}
-                    className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] text-xs font-semibold cursor-pointer shrink-0"
+                    className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-primary text-xs font-semibold cursor-pointer shrink-0"
                   >
                     {t.complete}
                   </button>
@@ -1122,22 +1123,22 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Today's Prayer Times */}
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <Moon className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Moon className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.todayPrayers}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('prayer')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.edit}
             </button>
           </div>
 
-          <div className="divide-y divide-[#4A90E2]">
+          <div className="divide-y divide-gray-100">
             {todayPrayerRows.map((p) => (
               <div
                 key={p.name}
@@ -1146,15 +1147,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2
                     className={`w-4 h-4 ${
-                      p.completed ? 'text-[#4A90E2]' : 'text-[#4A90E2] opacity-30'
+                      p.completed ? 'text-primary' : 'text-primary opacity-30'
                     }`}
                     aria-hidden="true"
                   />
-                  <span className="text-sm font-semibold text-[#000000]">
+                  <span className="text-sm font-semibold text-gray-800">
                     {formatPrayerLabel(p.name, language)}
                   </span>
                 </div>
-                <div className="text-xs font-mono text-[#000000] tabular-nums">
+                <div className="text-xs font-mono text-gray-800 tabular-nums">
                   {t.azanTime}: {p.azan} · {t.jamaatTime}: {p.jamaat}
                 </div>
               </div>
@@ -1168,16 +1169,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     calendar: (
       <>
 <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-3 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.calendarOverview}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('calendar')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.navCalendar}
             </button>
@@ -1196,10 +1197,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   key={dateKey}
                   type="button"
                   onClick={() => onNavigate('calendar')}
-                  className={`p-2 rounded-xl border border-[#4A90E2] cursor-pointer ${
+                  className={`p-2 rounded-xl border border-gray-200 cursor-pointer ${
                     isToday
-                      ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                      : 'bg-[#FFFFFF] text-[#000000]'
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-gray-800'
                   }`}
                 >
                   <div className="font-mono font-bold tabular-nums">{dayNum}</div>
@@ -1210,40 +1211,40 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
         </div>
 
-        <div className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-3">
+        <div className="border border-gray-200 rounded-2xl bg-white p-5 space-y-3 shadow-sm">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#000000] flex items-center gap-2">
-              <Bell className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-base font-bold text-gray-800 flex items-center gap-2">
+              <Bell className="w-4 h-4 text-primary" aria-hidden="true" />
               <span>{t.recentNotifications}</span>
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('notifications')}
-              className="text-xs font-semibold text-[#4A90E2] cursor-pointer"
+              className="text-xs font-semibold text-primary cursor-pointer"
             >
               {t.all}
             </button>
           </div>
 
           {notificationLogs.length === 0 ? (
-            <p className="text-sm text-[#000000] py-4 text-center">
+            <p className="text-sm text-gray-800 py-4 text-center">
               {bn
                 ? 'এখনো কোনো নোটিফিকেশন লগ নেই।'
                 : 'No notification logs recorded yet.'}
             </p>
           ) : (
-            <ul className="divide-y divide-[#4A90E2]">
+            <ul className="divide-y divide-gray-100">
               {notificationLogs.slice(0, 4).map((log) => (
                 <li key={log.id} className="py-2 flex items-center justify-between gap-2">
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#000000] truncate">
+                    <div className="text-sm font-semibold text-gray-800 truncate">
                       {log.title}
                     </div>
-                    <div className="text-xs text-[#000000] truncate">
+                    <div className="text-xs text-gray-800 truncate">
                       {log.message}
                     </div>
                   </div>
-                  <span className="text-xs font-mono font-semibold text-[#4A90E2] shrink-0">
+                  <span className="text-xs font-mono font-semibold text-primary shrink-0">
                     {log.delivery_status}
                   </span>
                 </li>
@@ -1271,7 +1272,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {announcementVisible && (
         <section
           role="status"
-          className="border-2 border-[#4A90E2] bg-[#4A90E2] text-[#FFFFFF] rounded-2xl px-5 py-3 flex items-start gap-3"
+          className="mt-hero text-white rounded-2xl px-5 py-4 flex items-start gap-3 shadow-sm"
         >
           <Megaphone className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="text-sm font-semibold leading-relaxed">{overviewSettings.announcement_text}</p>

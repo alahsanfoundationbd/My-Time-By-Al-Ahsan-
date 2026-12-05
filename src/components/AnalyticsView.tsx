@@ -92,10 +92,10 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-[#000000] flex items-center gap-2">
-          <BarChart3 className="w-6 h-6 text-[#4A90E2]" aria-hidden="true" />
+        <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+          <BarChart3 className="w-5 h-5 text-primary" aria-hidden="true" />
           {bn ? 'প্রোডাক্টিভিটি রিপোর্ট' : 'Productivity Reports'}
-        </h1>
+        </h2>
         <div className="flex gap-2" role="tablist">
           {([7, 30, 90] as Period[]).map((p) => (
             <button
@@ -104,8 +104,8 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
               role="tab"
               aria-selected={period === p}
               onClick={() => setPeriod(p)}
-              className={`px-3 py-1.5 rounded-full text-xs font-semibold border border-[#4A90E2] cursor-pointer ${
-                period === p ? 'bg-[#4A90E2] text-[#FFFFFF]' : 'bg-[#FFFFFF] text-[#000000]'
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border border-gray-200 cursor-pointer ${
+                period === p ? 'bg-primary text-white' : 'bg-white text-gray-800'
               }`}
             >
               {p === 7 ? (bn ? 'সাপ্তাহিক' : 'Weekly') : p === 30 ? (bn ? 'মাসিক' : 'Monthly') : bn ? '৩ মাস' : '3 months'}
@@ -123,76 +123,76 @@ export const AnalyticsView: React.FC<AnalyticsViewProps> = ({
         ].map((m) => {
           const Icon = m.icon;
           return (
-            <div key={m.l} className="rounded-2xl border border-[#4A90E2] p-4 bg-[#FFFFFF] space-y-1">
-              <div className="flex items-center gap-2 text-xs font-semibold text-[#000000]">
-                <Icon className="w-4 h-4 text-[#4A90E2]" aria-hidden="true" />
+            <div key={m.l} className="rounded-2xl border border-gray-200 p-4 bg-white space-y-1 shadow-sm">
+              <div className="flex items-center gap-2 text-xs font-semibold text-gray-800">
+                <Icon className="w-4 h-4 text-primary" aria-hidden="true" />
                 {m.l}
               </div>
-              <div className="text-2xl font-bold text-[#000000]">{m.v}</div>
-              <div className="text-[11px] text-[#000000]">{m.s}</div>
+              <div className="text-2xl font-bold text-gray-800">{m.v}</div>
+              <div className="text-[11px] text-gray-800">{m.s}</div>
             </div>
           );
         })}
       </section>
 
-      <section className="border border-[#4A90E2] rounded-2xl p-5 bg-[#FFFFFF] space-y-4">
-        <h2 className="text-base font-bold text-[#000000]">{bn ? 'সম্পন্ন কাজের প্রবণতা' : 'Completion trend'}</h2>
+      <section className="border border-gray-200 rounded-2xl p-5 bg-white space-y-4 shadow-sm">
+        <h2 className="text-base font-bold text-gray-800">{bn ? 'সম্পন্ন কাজের প্রবণতা' : 'Completion trend'}</h2>
         {summary.completedReminders + summary.completedTasks === 0 ? (
-          <p className="text-sm text-[#000000]">{bn ? 'এই সময়ে এখনো কোনো কাজ সম্পন্ন হয়নি।' : 'Nothing completed in this period yet.'}</p>
+          <p className="text-sm text-gray-800">{bn ? 'এই সময়ে এখনো কোনো কাজ সম্পন্ন হয়নি।' : 'Nothing completed in this period yet.'}</p>
         ) : (
           <div className="flex items-end gap-1.5 h-48" role="img" aria-label={bn ? 'সম্পন্ন কাজের বার চার্ট' : 'Bar chart of completed items'}>
             {bars.map((b) => (
               <div key={b.key} className="flex-1 flex flex-col items-center gap-1 min-w-0">
                 <div className="w-full flex flex-col justify-end h-40">
-                  <div className="w-full bg-[#4A90E2] rounded-t" style={{ height: `${(b.t / maxAgg) * 100}%` }} title={`${bn ? 'টাস্ক' : 'Tasks'}: ${b.t}`} />
-                  <div className="w-full bg-[#000000]" style={{ height: `${(b.r / maxAgg) * 100}%` }} title={`${bn ? 'রিমাইন্ডার' : 'Reminders'}: ${b.r}`} />
+                  <div className="w-full bg-primary rounded-t" style={{ height: `${(b.t / maxAgg) * 100}%` }} title={`${bn ? 'টাস্ক' : 'Tasks'}: ${b.t}`} />
+                  <div className="w-full bg-secondary" style={{ height: `${(b.r / maxAgg) * 100}%` }} title={`${bn ? 'রিমাইন্ডার' : 'Reminders'}: ${b.r}`} />
                 </div>
-                <span className="text-[9px] text-[#000000] truncate w-full text-center">{b.label}</span>
+                <span className="text-[9px] text-gray-800 truncate w-full text-center">{b.label}</span>
               </div>
             ))}
           </div>
         )}
-        <div className="flex gap-4 text-xs text-[#000000]">
-          <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#4A90E2] inline-block rounded-sm" />{bn ? 'টাস্ক' : 'Tasks'}</span>
-          <span className="flex items-center gap-1"><span className="w-3 h-3 bg-[#000000] inline-block rounded-sm" />{bn ? 'রিমাইন্ডার' : 'Reminders'}</span>
+        <div className="flex gap-4 text-xs text-gray-800">
+          <span className="flex items-center gap-1"><span className="w-3 h-3 bg-primary inline-block rounded-sm" />{bn ? 'টাস্ক' : 'Tasks'}</span>
+          <span className="flex items-center gap-1"><span className="w-3 h-3 bg-secondary inline-block rounded-sm" />{bn ? 'রিমাইন্ডার' : 'Reminders'}</span>
         </div>
       </section>
 
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border border-[#4A90E2] rounded-2xl p-5 bg-[#FFFFFF] space-y-3">
-          <h2 className="text-base font-bold text-[#000000]">{bn ? 'সম্পন্ন বনাম বাকি' : 'Completed vs pending'}</h2>
+        <div className="border border-gray-200 rounded-2xl p-5 bg-white space-y-3 shadow-sm">
+          <h2 className="text-base font-bold text-gray-800">{bn ? 'সম্পন্ন বনাম বাকি' : 'Completed vs pending'}</h2>
           {[
             { l: bn ? 'রিমাইন্ডার' : 'Reminders', done: completedReminders, total: reminders.length, rate: reminderRate },
             { l: bn ? 'টাস্ক' : 'Tasks', done: taskStats.done, total: taskStats.total, rate: taskStats.completionRate },
           ].map((row) => (
             <div key={row.l} className="space-y-1">
-              <div className="flex justify-between text-sm text-[#000000]">
+              <div className="flex justify-between text-sm text-gray-800">
                 <span className="font-semibold">{row.l}</span>
                 <span>{row.done}/{row.total} ({row.rate}%)</span>
               </div>
-              <div className="h-3 rounded-full border border-[#4A90E2] overflow-hidden">
-                <div className="h-full bg-[#4A90E2]" style={{ width: `${row.rate}%` }} />
+              <div className="h-3 rounded-full border border-gray-200 overflow-hidden">
+                <div className="h-full bg-primary" style={{ width: `${row.rate}%` }} />
               </div>
             </div>
           ))}
-          <p className="text-xs text-[#000000]">
+          <p className="text-xs text-gray-800">
             {bn ? `গড় টাস্ক অগ্রগতি: ${taskStats.avgProgress}%` : `Average task progress: ${taskStats.avgProgress}%`}
           </p>
         </div>
 
-        <div className="border border-[#4A90E2] rounded-2xl p-5 bg-[#FFFFFF] space-y-3">
-          <h2 className="text-base font-bold text-[#000000]">{bn ? 'কার্যক্রমের ইতিহাস' : 'Activity history'}</h2>
+        <div className="border border-gray-200 rounded-2xl p-5 bg-white space-y-3 shadow-sm">
+          <h2 className="text-base font-bold text-gray-800">{bn ? 'কার্যক্রমের ইতিহাস' : 'Activity history'}</h2>
           {feed.length === 0 ? (
-            <p className="text-sm text-[#000000]">{bn ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>
+            <p className="text-sm text-gray-800">{bn ? 'এখনো কোনো কার্যক্রম নেই।' : 'No activity yet.'}</p>
           ) : (
             <ul className="space-y-2 max-h-80 overflow-y-auto">
               {feed.map((item) => (
-                <li key={item.id} className="flex items-start justify-between gap-3 text-sm border-b border-[#4A90E2]/30 pb-2">
+                <li key={item.id} className="flex items-start justify-between gap-3 text-sm border-b border-gray-200 pb-2">
                   <div className="min-w-0">
-                    <div className="font-semibold text-[#000000] truncate">{item.title}</div>
-                    <div className="text-xs text-[#4A90E2]">{kindLabel[item.kind]}{item.detail ? ` · ${item.detail}` : ''}</div>
+                    <div className="font-semibold text-gray-800 truncate">{item.title}</div>
+                    <div className="text-xs text-primary">{kindLabel[item.kind]}{item.detail ? ` · ${item.detail}` : ''}</div>
                   </div>
-                  <time className="text-[11px] text-[#000000] shrink-0" dateTime={item.at}>{fmt(item.at)}</time>
+                  <time className="text-[11px] text-gray-800 shrink-0" dateTime={item.at}>{fmt(item.at)}</time>
                 </li>
               ))}
             </ul>

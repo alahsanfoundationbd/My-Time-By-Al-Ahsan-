@@ -135,11 +135,11 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Interactive Calendar */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-bold text-[#000000] flex items-center gap-2">
-              <CalendarDays className="w-5 h-5 text-[#4A90E2]" aria-hidden="true" />
+            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2">
+              <CalendarDays className="w-5 h-5 text-primary" aria-hidden="true" />
               <span>{monthLabel}</span>
             </h2>
             <div className="flex items-center gap-1">
@@ -147,14 +147,14 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                 type="button"
                 onClick={() => shiftMonth(-1)}
                 aria-label="Previous month"
-                className="p-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                className="p-1.5 rounded-lg border border-gray-200 bg-white text-primary cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               </button>
               <button
                 type="button"
                 onClick={() => setSelectedDate(today)}
-                className="px-2.5 py-1 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                className="px-2.5 py-1 rounded-lg border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
               >
                 {bn ? 'আজ' : 'Today'}
               </button>
@@ -162,7 +162,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                 type="button"
                 onClick={() => shiftMonth(1)}
                 aria-label="Next month"
-                className="p-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                className="p-1.5 rounded-lg border border-gray-200 bg-white text-primary cursor-pointer"
               >
                 <ChevronRight className="w-4 h-4" aria-hidden="true" />
               </button>
@@ -175,9 +175,9 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
               aria-label={t.date}
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="px-3 py-1.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+              className="px-3 py-1.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-mono"
             />
-            <div className="flex items-center p-1 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+            <div className="flex items-center p-1 rounded-xl border border-gray-200 bg-white">
               {(['daily', 'weekly', 'monthly'] as const).map((mode) => (
                 <button
                   key={mode}
@@ -185,8 +185,8 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                   onClick={() => setViewMode(mode)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
                     viewMode === mode
-                      ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                      : 'bg-[#FFFFFF] text-[#000000]'
+                      ? 'bg-primary text-white'
+                      : 'bg-white text-gray-800'
                   }`}
                 >
                   {mode === 'daily'
@@ -202,7 +202,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
 
         {/* Weekday Headers in Monthly View */}
         {viewMode === 'monthly' && (
-          <div className="hidden sm:grid grid-cols-7 gap-2 text-center text-xs font-bold text-[#4A90E2]">
+          <div className="hidden sm:grid grid-cols-7 gap-2 text-center text-xs font-bold text-primary">
             {weekdayHeaders.map((w) => (
               <div key={w} className="py-1">
                 {w}
@@ -238,10 +238,10 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                 onClick={() => setSelectedDate(d)}
                 className={`p-2.5 rounded-xl text-left cursor-pointer min-h-[72px] flex flex-col justify-between ${
                   isSelected
-                    ? 'border-2 border-[#4A90E2] bg-[#4A90E2] text-[#FFFFFF]'
+                    ? 'border-2 border-primary bg-primary text-white'
                     : isToday
-                    ? 'border-2 border-[#000000] bg-[#FFFFFF] text-[#000000]'
-                    : 'border border-[#4A90E2] bg-[#FFFFFF] text-[#000000]'
+                    ? 'border-2 border-primary/60 bg-blue-50 text-primary ring-2 ring-primary/20'
+                    : 'border border-gray-200 bg-white text-gray-800'
                 }`}
               >
                 <div className="flex items-center justify-between w-full">
@@ -249,7 +249,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                     {viewMode === 'monthly' ? d.slice(8, 10) : d.slice(5)}
                   </span>
                   {isToday && !isSelected && (
-                    <span className="text-[10px] font-bold text-[#4A90E2]">
+                    <span className="text-[10px] font-bold text-primary">
                       {bn ? 'আজ' : 'Today'}
                     </span>
                   )}
@@ -267,18 +267,18 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
         </div>
 
         {/* Selected Date Reminders (Click to Edit / Complete / Delete) */}
-        <div className="pt-4 border-t border-[#4A90E2] space-y-3">
-          <h3 className="text-sm font-bold text-[#000000] font-mono">
+        <div className="pt-4 border-t border-gray-100 space-y-3">
+          <h3 className="text-sm font-bold text-gray-800 font-mono">
             {selectedDate} ({selectedDayReminders.length})
           </h3>
           {selectedDayReminders.length === 0 ? (
-            <p className="text-sm text-[#000000]">
+            <p className="text-sm text-gray-800">
               {bn
                 ? 'এই তারিখে কোনো রিমাইন্ডার নেই।'
                 : 'No reminders scheduled for this date.'}
             </p>
           ) : (
-            <ul className="divide-y divide-[#4A90E2]">
+            <ul className="divide-y divide-gray-100">
               {selectedDayReminders.map((r) => (
                 <li
                   key={r.id}
@@ -289,10 +289,10 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                     onClick={() => onEditReminder(r)}
                     className="text-left flex-1 min-w-0 cursor-pointer"
                   >
-                    <div className="text-sm font-semibold text-[#000000] truncate">
+                    <div className="text-sm font-semibold text-gray-800 truncate">
                       {r.title}
                     </div>
-                    <div className="text-xs font-mono text-[#000000]">
+                    <div className="text-xs font-mono text-gray-800">
                       {r.due_time} · {r.category_name} · {r.status}
                     </div>
                   </button>
@@ -301,7 +301,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onCompleteReminder(r.id)}
-                        className="px-3 py-1.5 rounded-lg bg-[#4A90E2] text-[#FFFFFF] text-xs font-semibold cursor-pointer"
+                        className="px-3 py-1.5 rounded-lg bg-primary text-white text-xs font-semibold cursor-pointer transition hover:opacity-90"
                       >
                         {t.complete}
                       </button>
@@ -309,7 +309,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                     <button
                       type="button"
                       onClick={() => onEditReminder(r)}
-                      className="px-3 py-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-xs font-semibold cursor-pointer"
                     >
                       {t.edit}
                     </button>
@@ -317,7 +317,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                       type="button"
                       onClick={() => onDeleteReminder(r.id)}
                       aria-label={`${t.delete} ${r.title}`}
-                      className="p-1.5 rounded-lg border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                      className="p-1.5 rounded-lg border border-gray-200 bg-white text-primary cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -330,8 +330,8 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
       </section>
 
       {/* Habit & Routine Tracker */}
-      <section className="border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-5 space-y-4">
-        <h2 className="text-lg font-bold text-[#000000]">
+      <section className="border border-gray-200 rounded-2xl bg-white p-5 space-y-4 shadow-sm">
+        <h2 className="text-lg font-bold text-gray-800">
           {t.habitTracker}
         </h2>
 
@@ -350,14 +350,14 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
             }
             value={habitTitle}
             onChange={(e) => setHabitTitle(e.target.value)}
-            className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+            className="sm:col-span-2 px-3.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-sm"
           />
           <div className="grid grid-cols-2 gap-2">
             <select
               aria-label="Habit frequency"
               value={habitFreq}
               onChange={(e) => setHabitFreq(e.target.value as HabitFrequency)}
-              className="px-2.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs"
+              className="px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs"
             >
               <option value="daily">{t.dailyView}</option>
               <option value="weekly">{t.weeklyView}</option>
@@ -368,13 +368,13 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
               aria-label="Habit target time"
               value={habitTime}
               onChange={(e) => setHabitTime(e.target.value)}
-              className="px-2.5 py-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-xs font-mono"
+              className="px-2.5 py-2 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-mono"
             />
           </div>
           <button
             type="submit"
             disabled={addingHabit}
-            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold cursor-pointer disabled:opacity-60"
+            className="flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-sm font-semibold cursor-pointer disabled:opacity-60 transition hover:opacity-90"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>{t.addHabit}</span>
@@ -382,13 +382,13 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
         </form>
 
         {habits.length === 0 ? (
-          <p className="text-sm text-[#000000]">
+          <p className="text-sm text-gray-800">
             {bn
               ? 'এখনো কোনো অভ্যাস বা রুটিন যোগ করা হয়নি।'
               : 'No routines added yet.'}
           </p>
         ) : (
-          <ul className="divide-y divide-[#4A90E2]">
+          <ul className="divide-y divide-gray-100">
             {habits.map((h) => {
               const done = habitLogs.some(
                 (hl) =>
@@ -402,10 +402,10 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                   className="py-3 flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <div className="text-sm font-semibold text-[#000000]">
+                    <div className="text-sm font-semibold text-gray-800">
                       {h.title}
                     </div>
-                    <div className="text-xs font-mono text-[#000000]">
+                    <div className="text-xs font-mono text-gray-800">
                       {h.frequency} {h.target_time ? `· ${h.target_time}` : ''}
                     </div>
                   </div>
@@ -420,10 +420,10 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                           completed: !done,
                         })
                       }
-                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#4A90E2] text-xs font-semibold cursor-pointer ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-gray-200 text-xs font-semibold cursor-pointer ${
                         done
-                          ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                          : 'bg-[#FFFFFF] text-[#000000]'
+                          ? 'bg-primary text-white'
+                          : 'bg-white text-gray-800'
                       }`}
                     >
                       <Check className="w-3.5 h-3.5" aria-hidden="true" />
@@ -433,7 +433,7 @@ export const CalendarHabitsView: React.FC<CalendarHabitsViewProps> = ({
                       type="button"
                       onClick={() => onDeleteHabit(h.id)}
                       aria-label={`${t.delete} ${h.title}`}
-                      className="p-2 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#4A90E2] cursor-pointer"
+                      className="p-2 rounded-xl border border-gray-300 bg-white text-primary cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>

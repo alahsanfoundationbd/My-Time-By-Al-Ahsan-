@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Clock, Lock, ShieldCheck, UserPlus, KeyRound } from 'lucide-react';
+import { Bell, CalendarDays, Lock, Moon, ShieldCheck, UserPlus, KeyRound } from 'lucide-react';
 import type { LanguageCode, Profile } from '../types/mytime';
 import { TRANSLATIONS } from '../i18n/translations';
 import {
@@ -211,23 +211,37 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
     }
   };
 
+  const bnUi = language === 'bn';
+  const features = bnUi
+    ? [
+        { icon: Bell, title: 'স্মার্ট রিমাইন্ডার', text: 'ব্রাউজার বন্ধ থাকলেও সময়মতো পুশ নোটিফিকেশন।' },
+        { icon: Moon, title: 'নামাজের সময়সূচি', text: 'আজান ও জামাতের সময় ধরে রিমাইন্ডার।' },
+        { icon: CalendarDays, title: 'টাস্ক, ক্যালেন্ডার ও অভ্যাস', text: 'দিনের পরিকল্পনা ও অগ্রগতি এক জায়গায়।' },
+      ]
+    : [
+        { icon: Bell, title: 'Smart reminders', text: 'Push notifications on time, even when the browser is closed.' },
+        { icon: Moon, title: 'Prayer schedule', text: 'Reminders that follow adhan and jamaat times.' },
+        { icon: CalendarDays, title: 'Tasks, calendar & habits', text: 'Your day and your progress in one place.' },
+      ];
+
   return (
-    <div className="min-h-screen bg-[#FFFFFF] text-[#000000] flex flex-col justify-between p-6">
-      <header className="max-w-5xl w-full mx-auto flex items-center justify-between py-2 border-b border-[#4A90E2]">
-        <div className="flex items-center gap-3">
-          <Clock className="w-6 h-6 text-[#4A90E2]" aria-hidden="true" />
-          <span className="text-xl font-bold text-[#000000] tracking-tight">
+    <div className="min-h-screen bg-slate-50 text-gray-800 flex flex-col">
+      <header className="mx-auto mt-2 flex h-16 w-11/12 max-w-6xl items-center justify-between rounded-2xl border border-gray-100 bg-white px-3 shadow-sm sm:px-4">
+        <div className="flex items-center gap-2.5">
+          <img src="/pwa-192x192.png" alt="" className="h-9 w-9 rounded-lg object-contain" />
+          <span className="text-xl font-bold text-gray-900 tracking-tight">
             {t.appName}
           </span>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 rounded-lg border border-gray-200 bg-slate-50 p-1">
           <button
             type="button"
             onClick={() => onLanguageChange('bn')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors cursor-pointer ${
+            aria-pressed={language === 'bn'}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
               language === 'bn'
-                ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                : 'bg-[#FFFFFF] text-[#000000]'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-gray-700 hover:bg-white'
             }`}
           >
             বাংলা
@@ -235,10 +249,11 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           <button
             type="button"
             onClick={() => onLanguageChange('en')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-lg border border-[#4A90E2] transition-colors cursor-pointer ${
+            aria-pressed={language === 'en'}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
               language === 'en'
-                ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                : 'bg-[#FFFFFF] text-[#000000]'
+                ? 'bg-primary text-white shadow-sm'
+                : 'text-gray-700 hover:bg-white'
             }`}
           >
             English
@@ -246,18 +261,42 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center py-10">
-        <div className="w-full max-w-md border border-[#4A90E2] rounded-2xl bg-[#FFFFFF] p-8 shadow-sm">
+      <main className="mx-auto grid w-11/12 max-w-6xl flex-1 items-center gap-6 py-8 lg:grid-cols-2 lg:gap-10">
+        <section className="mt-hero relative hidden overflow-hidden rounded-3xl p-8 text-white shadow-lg lg:block xl:p-10">
+          <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-white/10" />
+          <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 -left-10 h-56 w-56 rounded-full bg-white/5" />
+          <div className="relative">
+            <img src="/pwa-192x192.png" alt="" className="h-14 w-14 rounded-2xl bg-white object-contain p-1.5 shadow-sm" />
+            <h2 className="mt-6 text-3xl font-bold leading-tight xl:text-4xl">{t.appName}</h2>
+            <p className="mt-2 text-base opacity-90">
+              {bnUi ? 'স্মার্ট রিমাইন্ডার ও লাইফ প্ল্যানার' : 'Smart reminder & life planner'}
+            </p>
+            <ul className="mt-8 space-y-4">
+              {features.map(({ icon: Icon, title, text }) => (
+                <li key={title} className="flex items-start gap-3 rounded-2xl bg-white/10 p-4 ring-1 ring-white/15">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-primary">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block font-semibold">{title}</span>
+                    <span className="block text-sm opacity-90">{text}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+        <div className="mx-auto w-full max-w-md rounded-2xl border border-gray-200 bg-white p-6 shadow-sm sm:p-8">
           {/* Card Header */}
           <div className="flex items-center gap-3 mb-3">
             {mode === 'signup' ? (
-              <UserPlus className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+              <UserPlus className="w-7 h-7 text-primary" aria-hidden="true" />
             ) : mode === 'forgot' ? (
-              <KeyRound className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+              <KeyRound className="w-7 h-7 text-primary" aria-hidden="true" />
             ) : (
-              <Lock className="w-7 h-7 text-[#4A90E2]" aria-hidden="true" />
+              <Lock className="w-7 h-7 text-primary" aria-hidden="true" />
             )}
-            <h1 className="text-2xl font-bold text-[#000000] text-balance">
+            <h1 className="text-2xl font-bold text-primary text-balance">
               {mode === 'signup'
                 ? t.signUpTab
                 : mode === 'forgot'
@@ -266,7 +305,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             </h1>
           </div>
 
-          <p className="text-sm text-[#000000] leading-relaxed mb-6">
+          <p className="text-sm text-gray-600 leading-relaxed mb-6">
             {mode === 'signup'
               ? t.ownerSetupSubtitle
               : mode === 'forgot'
@@ -280,7 +319,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {(error || sessionNotice) && (
             <div
               role="alert"
-              className="mb-5 p-3 rounded-xl border-2 border-[#4A90E2] bg-[#FFFFFF] text-sm font-medium text-[#000000]"
+              className="mb-5 p-3 rounded-xl border border-red-200 bg-red-50 text-sm font-medium text-red-800"
             >
               {error || sessionNotice}
             </div>
@@ -289,7 +328,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           {successNotice && (
             <div
               role="status"
-              className="mb-5 p-3 rounded-xl border-2 border-[#4A90E2] bg-[#FFFFFF] text-sm font-medium text-[#000000]"
+              className="mb-5 p-3 rounded-xl border border-blue-200 bg-blue-50 text-sm font-medium text-blue-900"
             >
               {successNotice}
             </div>
@@ -302,10 +341,10 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 type="button"
                 onClick={handleGitHubLogin}
                 disabled={githubBusy}
-                className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[#000000] bg-[#FFFFFF] text-[#000000] hover:bg-[#F8FAFC] text-sm font-semibold min-h-[44px] cursor-pointer transition-colors disabled:opacity-60"
+                className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border border-gray-300 bg-white shadow-sm text-gray-800 hover:bg-gray-50 text-sm font-semibold min-h-[44px] cursor-pointer transition-colors disabled:opacity-60"
               >
                 <svg
-                  className="w-5 h-5 text-[#000000]"
+                  className="w-5 h-5 text-gray-800"
                   viewBox="0 0 24 24"
                   fill="currentColor"
                   aria-hidden="true"
@@ -320,15 +359,15 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               </button>
 
               <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-[#4A90E2]/40" />
-                <span className="text-xs text-[#000000]">{t.orContinueWithEmail}</span>
-                <div className="flex-1 h-px bg-[#4A90E2]/40" />
+                <div className="flex-1 h-px bg-gray-200" />
+                <span className="text-xs text-gray-400">{t.orContinueWithEmail}</span>
+                <div className="flex-1 h-px bg-gray-200" />
               </div>
             </div>
           )}
 
           {/* 2. Mode Selector Tabs */}
-          <div className="flex items-center gap-1 p-1 mb-5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF]">
+          <div className="flex items-center gap-1 p-1 mb-5 rounded-xl border border-gray-200 bg-slate-50">
             <button
               type="button"
               onClick={() => {
@@ -338,8 +377,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               }}
               className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 mode === 'signin'
-                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] text-[#000000]'
+                  ? 'bg-primary text-white'
+                  : 'bg-white text-gray-800'
               }`}
             >
               {t.signInTab}
@@ -353,8 +392,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               }}
               className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-colors cursor-pointer ${
                 mode === 'signup'
-                  ? 'bg-[#4A90E2] text-[#FFFFFF]'
-                  : 'bg-[#FFFFFF] text-[#000000]'
+                  ? 'bg-primary text-white'
+                  : 'bg-white text-gray-800'
               }`}
             >
               {t.signUpTab}
@@ -367,7 +406,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div>
                 <label
                   htmlFor="auth-email-forgot"
-                  className="block text-sm font-semibold text-[#000000] mb-1.5"
+                  className="block text-sm font-semibold text-gray-800 mb-1.5"
                 >
                   {t.email}
                 </label>
@@ -379,14 +418,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 px-4 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl bg-primary text-white text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer transition hover:opacity-90"
               >
                 {submitting ? '...' : t.forgotPasswordBtn}
               </button>
@@ -399,7 +438,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     setSuccessNotice(null);
                     setMode('signin');
                   }}
-                  className="text-xs font-semibold text-[#4A90E2] hover:underline cursor-pointer"
+                  className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                 >
                   {t.backToLogin}
                 </button>
@@ -411,7 +450,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div>
                   <label
                     htmlFor="auth-fullname"
-                    className="block text-sm font-semibold text-[#000000] mb-1.5"
+                    className="block text-sm font-semibold text-gray-800 mb-1.5"
                   >
                     {t.fullName}
                   </label>
@@ -422,7 +461,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Your Name"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                    className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm"
                   />
                 </div>
               )}
@@ -430,7 +469,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
               <div>
                 <label
                   htmlFor="auth-email"
-                  className="block text-sm font-semibold text-[#000000] mb-1.5"
+                  className="block text-sm font-semibold text-gray-800 mb-1.5"
                 >
                   {t.email}
                 </label>
@@ -442,7 +481,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="user@example.com"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm"
                 />
               </div>
 
@@ -450,7 +489,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                 <div className="flex items-center justify-between mb-1.5">
                   <label
                     htmlFor="auth-password"
-                    className="block text-sm font-semibold text-[#000000]"
+                    className="block text-sm font-semibold text-gray-800"
                   >
                     {t.password}
                   </label>
@@ -462,7 +501,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                         setSuccessNotice(null);
                         setMode('forgot');
                       }}
-                      className="text-xs text-[#4A90E2] hover:underline cursor-pointer"
+                      className="text-xs text-primary hover:underline cursor-pointer"
                     >
                       {t.forgotPasswordTab}
                     </button>
@@ -476,14 +515,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                   autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#4A90E2] bg-[#FFFFFF] text-[#000000] text-sm"
+                  className="w-full px-3.5 py-2.5 rounded-lg border border-gray-300 bg-white text-gray-800 text-sm"
                 />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 px-4 rounded-xl bg-[#4A90E2] text-[#FFFFFF] text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer"
+                className="w-full py-3 px-4 rounded-xl bg-primary text-white text-sm font-semibold min-h-[44px] disabled:opacity-60 cursor-pointer transition hover:opacity-90"
               >
                 {submitting
                   ? '...'
@@ -496,7 +535,7 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         </div>
       </main>
 
-      <footer className="max-w-5xl w-full mx-auto text-center text-xs text-[#000000] py-2 border-t border-[#4A90E2]">
+      <footer className="mx-auto mb-4 w-11/12 max-w-6xl rounded-2xl bg-primary px-6 py-4 text-center text-xs text-blue-50 shadow-lg">
         MyTime · Multi-User Cloud & Local Workspace · Asia/Dhaka Default
       </footer>
     </div>
